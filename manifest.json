@@ -1,0 +1,26 @@
+{
+  "name": "السبحة الإلكترونية - أذكار وتسابيح",
+  "short_name": "السبحة",
+  "description": "تطبيق السبحة الإلكترونية الحديث للأندرويد، اهتزاز وتنبيهات مع كل تسبيحة، ومجموعات أذكار جاهزة ومخصصة.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#022c22",
+  "theme_color": "#064e3b",
+  "orientation": "portrait",
+  "dir": "rtl",
+  "lang": "ar",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

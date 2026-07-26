@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>السبحة الإلكترونية الحديثة - أذكار وتسابيح</title>
+  
+  <!-- PWA Meta Tags -->
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#064e3b">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="السبحة">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+
+  <!-- SEO & Description -->
+  <meta name="description" content="تطبيق السبحة الإلكترونية الأكثر تطوراً للأندرويد والأجهزة الذكية، اهتزاز مع كل تسبيحة، تنبيهات الأهداف، ومجموعات أذكار مخصصة وعادية.">
+
+  <!-- Stylesheet -->
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <div id="app">
+    <!-- Application Header -->
+    <header class="app-header">
+      <div class="brand-info">
+        <div class="brand-icon">📿</div>
+        <div class="brand-title">السبحة الرقمية</div>
+      </div>
+      <div class="header-actions">
+        <button id="btn-install-pwa" class="icon-btn" title="تثبيت التطبيق على الأندرويد" style="background: rgba(251, 191, 36, 0.2); border-color: var(--gold-main); color: var(--gold-main);">
+          📲
+        </button>
+        <button id="btn-open-settings" class="icon-btn" title="الإعدادات">
+          ⚙️
+        </button>
+      </div>
+    </header>
+
+    <!-- Tab 1: Counter / السبحة الرئيسية -->
+    <main id="tab-counter" class="tab-content active">
+      <div class="counter-container">
+        
+        <!-- Active Group Selector Header -->
+        <div id="active-group-bar" class="active-group-bar">
+          <div class="group-info-meta">
+            <span id="active-group-icon" class="group-badge-icon">🕌</span>
+            <div>
+              <div id="active-group-title" class="group-title-name">أذكار دبر الصلاة</div>
+              <div id="active-group-sub" class="group-sub-text">الذكر 1 من 4</div>
+            </div>
+          </div>
+          <span style="color: var(--gold-main); font-size: 0.9rem;">تغيير ▾</span>
+        </div>
+
+        <!-- Active Dhikr Display Card -->
+        <div class="dhikr-card">
+          <span id="dhikr-category-tag" class="dhikr-category-tag">تسبيح</span>
+          <div id="dhikr-text-display" class="dhikr-text-display">سُبْحَانَ اللَّهِ</div>
+          <div id="dhikr-virtue-hint" class="dhikr-virtue-hint">تُغرس لك بها شجرة في الجنة، وهي أحب الكلام إلى الله.</div>
+        </div>
+
+        <!-- Main Counter Ring Area -->
+        <div id="counter-ring-wrapper" class="counter-ring-wrapper">
+          <svg class="ring-svg" viewBox="0 0 240 240">
+            <defs>
+              <linearGradient id="goldGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#fef08a" />
+                <stop offset="50%" stop-color="#fbbf24" />
+                <stop offset="100%" stop-color="#d97706" />
+              </linearGradient>
+            </defs>
+            <!-- Background circle -->
+            <circle class="ring-bg" cx="120" cy="120" r="110" />
+            <!-- Animated Progress Circle -->
+            <circle id="ring-progress" class="ring-progress" cx="120" cy="120" r="110" />
+          </svg>
+
+          <!-- Core Counter Center Button -->
+          <div class="counter-core">
+            <div id="counter-number" class="counter-number">0</div>
+            <div id="counter-target-label" class="counter-target-label">الهدف: 33</div>
+          </div>
+        </div>
+
+        <div class="tap-anywhere-hint">
+          <span>👆</span> اضغط في أي مكان على الحلقة للتسبيح
+        </div>
+
+        <!-- Counter Controls Toolbar -->
+        <div class="counter-toolbar">
+          <button id="btn-toggle-vib" class="tool-btn active" title="الاهتزاز مع كل تسبيحة">
+            <div class="btn-icon">📳</div>
+            <span>الاهتزاز</span>
+          </button>
+          <button id="btn-toggle-snd" class="tool-btn active" title="الصوت مع كل تسبيحة">
+            <div class="btn-icon">🔊</div>
+            <span>الصوت</span>
+          </button>
+          <button id="btn-toggle-auto" class="tool-btn active" title="الانتقال التلقائي للذكر التالي">
+            <div class="btn-icon">🔄</div>
+            <span>التلقائي</span>
+          </button>
+          <button id="btn-reset-counter" class="tool-btn" title="إعادة ضبط العداد">
+            <div class="btn-icon">🗑️</div>
+            <span>تصفير</span>
+          </button>
+        </div>
+
+      </div>
+    </main>
+
+    <!-- Tab 2: Groups / المجموعات -->
+    <section id="tab-groups" class="tab-content">
+      <div class="section-header">
+        <div class="section-title">المجموعات الجاهزة</div>
+      </div>
+      
+      <div id="preset-groups-list" class="groups-grid">
+        <!-- Loaded via JS -->
+      </div>
+
+      <div class="section-header" style="margin-top: 24px;">
+        <div class="section-title">مجموعاتك المخصصة</div>
+        <button id="btn-create-group" class="primary-btn">
+          <span>+</span> إنشاء مجموعة
+        </button>
+      </div>
+
+      <div id="custom-groups-list" class="groups-grid">
+        <!-- Loaded via JS -->
+      </div>
+    </section>
+
+    <!-- Tab 3: Library / المكتبة الشاملة -->
+    <section id="tab-library" class="tab-content">
+      <div class="section-header">
+        <div class="section-title">مكتبة الأذكار الموثوقة</div>
+      </div>
+
+      <div class="search-box">
+        <input type="text" id="library-search-input" class="search-input" placeholder="ابحث عن ذكر، فضل، أو تصنيف...">
+        <span class="search-icon-symbol">🔍</span>
+      </div>
+
+      <div id="library-list" class="library-list">
+        <!-- Loaded via JS -->
+      </div>
+    </section>
+
+    <!-- Tab 4: Statistics & Tracker / الإحصائيات -->
+    <section id="tab-stats" class="tab-content">
+      <div class="section-header">
+        <div class="section-title">إحصائيات التسبيح والورد</div>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-lbl">تسبيحات اليوم</div>
+          <div id="stat-today" class="stat-val">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-lbl">المجموع الكلي</div>
+          <div id="stat-total" class="stat-val">0</div>
+        </div>
+        <div class="stat-box" style="grid-column: span 2;">
+          <div class="stat-lbl">أيام المواظبة المتتالية (Streak) 🔥</div>
+          <div id="stat-streak" class="stat-val">1</div>
+        </div>
+      </div>
+
+      <!-- PWA Android Banner -->
+      <div id="pwa-install-banner" class="pwa-banner">
+        <div class="pwa-info">
+          <h4>📱 تثبيت السبحة على هاتفك للأندرويد</h4>
+          <p>احصل على تجربة تطبيق كامل بدون شريط المتصفح ويعمل بدون إنترنت.</p>
+        </div>
+        <button id="btn-banner-install" class="primary-btn" style="white-space: nowrap;">تثبيت الآن</button>
+      </div>
+    </section>
+
+    <!-- Navigation Bar -->
+    <nav class="bottom-nav">
+      <button class="nav-item active" data-tab="tab-counter">
+        <span class="nav-icon">📿</span>
+        <span>السبحة</span>
+      </button>
+      <button class="nav-item" data-tab="tab-groups">
+        <span class="nav-icon">📚</span>
+        <span>المجموعات</span>
+      </button>
+      <button class="nav-item" data-tab="tab-library">
+        <span class="nav-icon">🔍</span>
+        <span>المكتبة</span>
+      </button>
+      <button class="nav-item" data-tab="tab-stats">
+        <span class="nav-icon">📊</span>
+        <span>الإحصائيات</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Modal 1: Settings -->
+  <div id="modal-settings" class="modal-overlay">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div class="modal-title">إعدادات التطبيق</div>
+        <button id="btn-close-settings" class="modal-close">&times;</button>
+      </div>
+
+      <div class="form-group" style="display:flex; align-items:center; justify-content:space-between;">
+        <label for="setting-vib-check" class="form-label" style="margin:0;">الاهتزاز مع كل تسبيحة (Vibration)</label>
+        <input type="checkbox" id="setting-vib-check" style="width:20px; height:20px; accent-color: var(--gold-main)">
+      </div>
+
+      <div class="form-group" style="display:flex; align-items:center; justify-content:space-between; margin-top:16px;">
+        <label for="setting-snd-check" class="form-label" style="margin:0;">الصوت مع كل تسبيحة (Sound)</label>
+        <input type="checkbox" id="setting-snd-check" style="width:20px; height:20px; accent-color: var(--gold-main)">
+      </div>
+
+      <div class="form-group" style="display:flex; align-items:center; justify-content:space-between; margin-top:16px;">
+        <label for="setting-auto-check" class="form-label" style="margin:0;">الانتقال التلقائي للذكر التالي (Auto-advance)</label>
+        <input type="checkbox" id="setting-auto-check" style="width:20px; height:20px; accent-color: var(--gold-main)">
+      </div>
+
+      <div style="margin-top:24px; text-align:center; font-size:0.8rem; color:var(--text-muted);">
+        السبحة الرقمية الحديثة - الإصدار 2.0 (PWA)
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 2: Target Celebration -->
+  <div id="modal-celebration" class="modal-overlay">
+    <div class="modal-content" style="text-align:center;">
+      <div class="celebration-box">
+        <div class="celebration-icon">✨</div>
+        <h3 id="celebration-title" style="color:var(--gold-main); font-size:1.4rem; margin-bottom:8px;">أتممت الهدف بحمد الله</h3>
+        <p id="celebration-sub" style="color:var(--text-muted); font-size:0.9rem; margin-bottom:20px;">تقبل الله طاعتك وجعلها في ميزان حسناتك</p>
+
+        <div style="display:flex; gap:10px; justify-content:center;">
+          <button id="btn-next-dhikr" class="primary-btn">الانتقال للذكر التالي ➔</button>
+          <button id="btn-close-celebration" class="sm-btn" style="padding:10px 16px;">إغلاق</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 3: Custom Group Creator -->
+  <div id="modal-group-editor" class="modal-overlay">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div class="modal-title">إنشاء مجموعة أذكار مخصصة</div>
+        <button id="btn-close-group-editor" class="modal-close">&times;</button>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">اسم المجموعة المخصصة:</label>
+        <input type="text" id="custom-group-name" class="form-input" placeholder="مثال: وردي بعد الفجر">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">أيقونة المجموعة (رمز تعبيري):</label>
+        <input type="text" id="custom-group-icon" class="form-input" placeholder="📿 / 🌿 / ⭐️" value="📿">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">اختر الأذكار وحدد الأهداف لهذه المجموعة:</label>
+        <div id="group-athkar-select-list" style="max-height: 250px; overflow-y: auto; background: rgba(0,0,0,0.2); padding: 10px; border-radius: 8px;">
+          <!-- Loaded dynamically -->
+        </div>
+      </div>
+
+      <button id="btn-save-group-modal" class="primary-btn" style="width:100%; justify-content:center; margin-top:12px;">
+        حفظ المجموعة
+      </button>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="js/athkarData.js"></script>
+  <script src="js/app.js"></script>
+
+  <!-- Service Worker Registration -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js')
+          .then(reg => console.log('SW registered successfully:', reg.scope))
+          .catch(err => console.warn('SW registration failed:', err));
+      });
+    }
+  </script>
+</body>
+</html>
