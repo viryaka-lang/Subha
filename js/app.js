@@ -1,6 +1,6 @@
 /**
  * السبحة الرقمية الحديثة - Subhah PWA Logic
- * Pure ES6 Vanilla JS Application Logic
+ * Advanced Themes, Sound Presets, Vibration Intensity & Custom Library Additions
  */
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -10,9 +10,14 @@ document.addEventListener('DOMContentLoaded', () => {
   const state = {
     // Settings
     vibrationEnabled: JSON.parse(localStorage.getItem('subha_vibration') ?? 'true'),
+    vibrationIntensity: localStorage.getItem('subha_vib_intensity') || 'medium', // light, medium, strong, double
     soundEnabled: JSON.parse(localStorage.getItem('subha_sound') ?? 'true'),
+    soundPreset: localStorage.getItem('subha_sound_preset') || 'wood', // wood, crystal, metal, beep
     autoAdvance: JSON.parse(localStorage.getItem('subha_auto_advance') ?? 'true'),
-    theme: localStorage.getItem('subha_theme') || 'dark',
+    theme: localStorage.getItem('subha_theme') || 'emerald', // emerald, midnight, sapphire, amber, light
+
+    // User Custom Athkar in Library
+    userCustomAthkar: JSON.parse(localStorage.getItem('subha_custom_library') || '[]'),
 
     // Groups & Custom Groups
     customGroups: JSON.parse(localStorage.getItem('subha_custom_groups') || '[]'),
@@ -32,10 +37,28 @@ document.addEventListener('DOMContentLoaded', () => {
     deferredInstallPrompt: null
   };
 
+  // Apply Theme on Boot
+  applyTheme(state.theme);
+
+  function applyTheme(themeName) {
+    state.theme = themeName;
+    document.documentElement.setAttribute('data-theme', themeName);
+    localStorage.setItem('subha_theme', themeName);
+
+    // Update Theme Buttons UI
+    document.querySelectorAll('.theme-pill-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.theme === themeName);
+    });
+  }
+
+  // Combined Library
+  function getFullLibrary() {
+    return [...ATHKAR_LIBRARY, ...state.userCustomAthkar];
+  }
+
   // Check Daily Reset for stats
   const currentDateStr = new Date().toISOString().slice(0, 10);
   if (state.lastActiveDate !== currentDateStr) {
-    // Calculate streak
     const lastDate = new Date(state.lastActiveDate);
     const today = new Date(currentDateStr);
     const diffTime = Math.abs(today - lastDate);
@@ -64,7 +87,7 @@ document.addEventListener('DOMContentLoaded', () => {
     return audioCtx;
   }
 
-  // Play Bead Click Sound
+  // Sound Synthesizers for Selected Presets
   function playClickSound() {
     if (!state.soundEnabled) return;
     try {
@@ -72,18 +95,48 @@ document.addEventListener('DOMContentLoaded', () => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
 
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(450, ctx.currentTime);
-      osc.frequency.exponentialRampToValueAtTime(120, ctx.currentTime + 0.04);
+      switch (state.soundPreset) {
+        case 'crystal':
+          // Soft Crystal Chime
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(1200, ctx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(600, ctx.currentTime + 0.05);
+          gain.gain.setValueAtTime(0.2, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.05);
+          break;
 
-      gain.gain.setValueAtTime(0.15, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.04);
+        case 'metal':
+          // Metallic Ring
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(800, ctx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(250, ctx.currentTime + 0.04);
+          gain.gain.setValueAtTime(0.12, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.04);
+          break;
+
+        case 'beep':
+          // Digital Beep
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(880, ctx.currentTime);
+          gain.gain.setValueAtTime(0.1, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.03);
+          break;
+
+        case 'wood':
+        default:
+          // Classic Wood Click
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(450, ctx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(120, ctx.currentTime + 0.04);
+          gain.gain.setValueAtTime(0.18, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.04);
+          break;
+      }
 
       osc.connect(gain);
       gain.connect(ctx.destination);
-
       osc.start();
-      osc.stop(ctx.currentTime + 0.04);
+      osc.stop(ctx.currentTime + 0.05);
     } catch (e) {
       console.warn("Audio play error", e);
     }
@@ -103,7 +156,7 @@ document.addEventListener('DOMContentLoaded', () => {
         osc.frequency.value = freq;
 
         const startTime = ctx.currentTime + idx * 0.1;
-        gain.gain.setValueAtTime(0.2, startTime);
+        gain.gain.setValueAtTime(0.25, startTime);
         gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.6);
 
         osc.connect(gain);
@@ -117,47 +170,39 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  // Trigger Vibration
-  function triggerHaptic(pattern = 35) {
+  // Trigger Vibration according to selected intensity
+  function triggerHaptic(customPattern = null) {
     if (!state.vibrationEnabled) return;
-    if ('vibrate' in navigator) {
-      navigator.vibrate(pattern);
+    if (!('vibrate' in navigator)) return;
+
+    if (customPattern) {
+      navigator.vibrate(customPattern);
+      return;
     }
-  }
 
-  // ==========================================
-  // ALL GROUPS COMPILATION
-  // ==========================================
-  function getAllGroups() {
-    return [...PRESET_GROUPS, ...state.customGroups];
-  }
-
-  function getActiveGroup() {
-    const all = getAllGroups();
-    return all.find(g => g.id === state.activeGroupId) || PRESET_GROUPS[0];
-  }
-
-  function getActiveDhikrItem() {
-    const group = getActiveGroup();
-    if (!group.items || group.items.length === 0) {
-      return { id: "custom", text: "سُبْحَانَ اللَّهِ", target: 33 };
+    switch (state.vibrationIntensity) {
+      case 'light':
+        navigator.vibrate(20);
+        break;
+      case 'strong':
+        navigator.vibrate(70);
+        break;
+      case 'double':
+        navigator.vibrate([25, 40, 25]);
+        break;
+      case 'medium':
+      default:
+        navigator.vibrate(40);
+        break;
     }
-    const idx = Math.min(state.activeDhikrIndex, group.items.length - 1);
-    const item = group.items[idx];
-    
-    // Find full virtue info from ATHKAR_LIBRARY if exists
-    const libMatch = ATHKAR_LIBRARY.find(l => l.id === item.id);
-    return {
-      ...item,
-      virtue: item.virtue || (libMatch ? libMatch.virtue : "ذكر عظيم ورطوب لسان بذكر الله"),
-      category: item.category || (libMatch ? libMatch.category : "أذكار")
-    };
   }
 
   // Save Helpers
   function saveSettings() {
     localStorage.setItem('subha_vibration', JSON.stringify(state.vibrationEnabled));
+    localStorage.setItem('subha_vib_intensity', state.vibrationIntensity);
     localStorage.setItem('subha_sound', JSON.stringify(state.soundEnabled));
+    localStorage.setItem('subha_sound_preset', state.soundPreset);
     localStorage.setItem('subha_auto_advance', JSON.stringify(state.autoAdvance));
     localStorage.setItem('subha_theme', state.theme);
   }
@@ -179,9 +224,40 @@ document.addEventListener('DOMContentLoaded', () => {
     localStorage.setItem('subha_custom_groups', JSON.stringify(state.customGroups));
   }
 
+  function saveUserCustomAthkar() {
+    localStorage.setItem('subha_custom_library', JSON.stringify(state.userCustomAthkar));
+  }
+
   // ==========================================
-  // DOM ELEMENTS
+  // ALL GROUPS & DHIKR HELPERS
   // ==========================================
+  function getAllGroups() {
+    return [...PRESET_GROUPS, ...state.customGroups];
+  }
+
+  function getActiveGroup() {
+    const all = getAllGroups();
+    return all.find(g => g.id === state.activeGroupId) || PRESET_GROUPS[0];
+  }
+
+  function getActiveDhikrItem() {
+    const group = getActiveGroup();
+    if (!group.items || group.items.length === 0) {
+      return { id: "custom", text: "سُبْحَانَ اللَّهِ", target: 33 };
+    }
+    const idx = Math.min(state.activeDhikrIndex, group.items.length - 1);
+    const item = group.items[idx];
+    
+    const fullLib = getFullLibrary();
+    const libMatch = fullLib.find(l => l.id === item.id);
+    return {
+      ...item,
+      virtue: item.virtue || (libMatch ? libMatch.virtue : "ذكر عظيم ورطوب لسان بذكر الله"),
+      category: item.category || (libMatch ? libMatch.category : "أذكار")
+    };
+  }
+
+  // DOM Elements
   const activeGroupTitleEl = document.getElementById('active-group-title');
   const activeGroupSubEl = document.getElementById('active-group-sub');
   const activeGroupIconEl = document.getElementById('active-group-icon');
@@ -195,52 +271,42 @@ document.addEventListener('DOMContentLoaded', () => {
   const ringProgressEl = document.getElementById('ring-progress');
   const counterRingWrapperEl = document.getElementById('counter-ring-wrapper');
 
-  // Stats elements
   const statTodayEl = document.getElementById('stat-today');
   const statTotalEl = document.getElementById('stat-total');
   const statStreakEl = document.getElementById('stat-streak');
 
-  // Toolbar & Settings Buttons
   const toggleVibBtn = document.getElementById('btn-toggle-vib');
   const toggleSndBtn = document.getElementById('btn-toggle-snd');
   const toggleAutoBtn = document.getElementById('btn-toggle-auto');
   const resetBtn = document.getElementById('btn-reset-counter');
 
-  // Navigation
   const navItems = document.querySelectorAll('.nav-item');
   const tabContents = document.querySelectorAll('.tab-content');
 
-  // Modals
   const settingsModal = document.getElementById('modal-settings');
   const celebrationModal = document.getElementById('modal-celebration');
   const groupEditorModal = document.getElementById('modal-group-editor');
+  const addDhikrModal = document.getElementById('modal-add-library-dhikr');
 
-  // ==========================================
-  // UI RENDERERS
-  // ==========================================
-
+  // Renders
   function renderCounterScreen() {
     const group = getActiveGroup();
     const item = getActiveDhikrItem();
 
-    // Render Group Info
     if (activeGroupTitleEl) activeGroupTitleEl.textContent = group.title;
     if (activeGroupSubEl) activeGroupSubEl.textContent = `الذكر ${state.activeDhikrIndex + 1} من ${group.items.length}`;
     if (activeGroupIconEl) activeGroupIconEl.textContent = group.icon || "📿";
 
-    // Render Dhikr Info
     if (dhikrCategoryTagEl) dhikrCategoryTagEl.textContent = item.category || "أذكار";
     if (dhikrTextDisplayEl) dhikrTextDisplayEl.textContent = item.text;
     if (dhikrVirtueHintEl) dhikrVirtueHintEl.textContent = item.virtue || "";
 
-    // Render Counter & Target
     if (counterNumberEl) counterNumberEl.textContent = state.currentCount;
     const target = item.target || 33;
     if (counterTargetLabelEl) {
       counterTargetLabelEl.textContent = target > 0 ? `الهدف: ${target}` : "هدف مفتوح";
     }
 
-    // Render Progress Ring (circumference = 691)
     if (ringProgressEl) {
       const circumference = 691;
       if (target > 0) {
@@ -252,7 +318,6 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
 
-    // Toolbar status classes
     if (toggleVibBtn) toggleVibBtn.classList.toggle('active', state.vibrationEnabled);
     if (toggleSndBtn) toggleSndBtn.classList.toggle('active', state.soundEnabled);
     if (toggleAutoBtn) toggleAutoBtn.classList.toggle('active', state.autoAdvance);
@@ -349,7 +414,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!libraryContainer) return;
 
     libraryContainer.innerHTML = '';
-    const filtered = ATHKAR_LIBRARY.filter(item => 
+    const fullLib = getFullLibrary();
+    const filtered = fullLib.filter(item => 
       item.text.includes(query) || 
       item.category.includes(query) || 
       (item.virtue && item.virtue.includes(query))
@@ -361,7 +427,7 @@ document.addEventListener('DOMContentLoaded', () => {
       card.innerHTML = `
         <div class="library-item-header">
           <span class="dhikr-category-tag">${item.category}</span>
-          <span style="font-size:0.8rem; color:var(--gold-main); font-weight:700;">الهدف: ${item.defaultTarget}</span>
+          <span style="font-size:0.8rem; color:var(--gold-main); font-weight:700;">الهدف: ${item.defaultTarget || 33}</span>
         </div>
         <div class="library-item-text">${item.text}</div>
         ${item.virtue ? `<div class="library-item-virtue">${item.virtue}</div>` : ''}
@@ -371,15 +437,13 @@ document.addEventListener('DOMContentLoaded', () => {
       `;
 
       card.querySelector('.btn-start-dhikr').addEventListener('click', () => {
-        // Create temporary single-item active group
         const tempGroup = {
           id: `temp_${Date.now()}`,
           title: item.category,
           icon: "📿",
-          description: "ذكر مخصص من المكتبة",
-          items: [{ id: item.id, text: item.text, target: item.defaultTarget, virtue: item.virtue, category: item.category }]
+          description: "ذكر من المكتبة",
+          items: [{ id: item.id, text: item.text, target: item.defaultTarget || 33, virtue: item.virtue, category: item.category }]
         };
-        // Add to custom groups or temporary state
         state.customGroups.unshift(tempGroup);
         saveCustomGroups();
         state.activeGroupId = tempGroup.id;
@@ -394,9 +458,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // ==========================================
-  // TAP & INCREMENT ACTION
-  // ==========================================
+  // Incrementor
   function incrementCounter(e) {
     const group = getActiveGroup();
     const item = getActiveDhikrItem();
@@ -409,11 +471,9 @@ document.addEventListener('DOMContentLoaded', () => {
     saveActiveState();
     saveStats();
 
-    // Haptic & Sound Feedback
-    triggerHaptic(35);
+    triggerHaptic();
     playClickSound();
 
-    // Ripple Visual Animation
     if (e && counterRingWrapperEl) {
       const rect = counterRingWrapperEl.getBoundingClientRect();
       const circle = document.createElement('span');
@@ -428,23 +488,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
     renderCounterScreen();
 
-    // Check Target Reached
     if (target > 0 && state.currentCount >= target) {
       handleTargetReached(group, item);
     }
   }
 
   function handleTargetReached(group, item) {
-    // Completion Audio & Strong Haptic
     triggerHaptic([100, 100, 200, 100, 300]);
     playCompletionChime();
 
-    // Auto Advance Logic
     const isLastDhikrInGroup = state.activeDhikrIndex >= group.items.length - 1;
 
     if (state.autoAdvance) {
       if (!isLastDhikrInGroup) {
-        // Move to next Dhikr after short celebration delay
         setTimeout(() => {
           state.activeDhikrIndex += 1;
           state.currentCount = 0;
@@ -452,7 +508,6 @@ document.addEventListener('DOMContentLoaded', () => {
           renderCounterScreen();
         }, 600);
       } else {
-        // Group completed!
         showCelebrationModal(group.title, true);
       }
     } else {
@@ -475,9 +530,6 @@ document.addEventListener('DOMContentLoaded', () => {
     celebrationModal.classList.add('active');
   }
 
-  // ==========================================
-  // TAB SWITCHING
-  // ==========================================
   function switchTab(targetTabId) {
     navItems.forEach(item => {
       item.classList.toggle('active', item.dataset.tab === targetTabId);
@@ -498,7 +550,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  // Tap Event Listeners for Counter
   if (counterRingWrapperEl) {
     counterRingWrapperEl.addEventListener('pointerdown', (e) => {
       e.preventDefault();
@@ -506,7 +557,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Header & Active Group bar click -> go to groups tab
   if (activeGroupBarEl = document.getElementById('active-group-bar')) {
     activeGroupBarEl.addEventListener('click', () => switchTab('tab-groups'));
   }
@@ -516,7 +566,7 @@ document.addEventListener('DOMContentLoaded', () => {
     toggleVibBtn.addEventListener('click', () => {
       state.vibrationEnabled = !state.vibrationEnabled;
       saveSettings();
-      triggerHaptic(50);
+      triggerHaptic();
       renderCounterScreen();
     });
   }
@@ -556,7 +606,50 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Settings Modal Toggle
+  // Open Add Dhikr to Library Modal
+  const openAddDhikrBtn = document.getElementById('btn-open-add-dhikr-modal');
+  const closeAddDhikrBtn = document.getElementById('btn-close-add-dhikr');
+  const saveNewDhikrBtn = document.getElementById('btn-save-new-library-dhikr');
+
+  if (openAddDhikrBtn && addDhikrModal) {
+    openAddDhikrBtn.addEventListener('click', () => addDhikrModal.classList.add('active'));
+  }
+  if (closeAddDhikrBtn && addDhikrModal) {
+    closeAddDhikrBtn.addEventListener('click', () => addDhikrModal.classList.remove('active'));
+  }
+  if (saveNewDhikrBtn) {
+    saveNewDhikrBtn.addEventListener('click', () => {
+      const textInput = document.getElementById('add-dhikr-text');
+      const catInput = document.getElementById('add-dhikr-category');
+      const virtueInput = document.getElementById('add-dhikr-virtue');
+      const targetInput = document.getElementById('add-dhikr-target');
+
+      const text = textInput ? textInput.value.trim() : '';
+      if (!text) {
+        alert('يرجى كتابة نص الذكر');
+        return;
+      }
+
+      const newDhikr = {
+        id: `custom_lib_${Date.now()}`,
+        text: text,
+        category: catInput ? catInput.value.trim() || 'أذكار' : 'أذكار',
+        virtue: virtueInput ? virtueInput.value.trim() || '' : '',
+        defaultTarget: parseInt(targetInput ? targetInput.value : '33', 10) || 33
+      };
+
+      state.userCustomAthkar.unshift(newDhikr);
+      saveUserCustomAthkar();
+
+      if (textInput) textInput.value = '';
+      if (virtueInput) virtueInput.value = '';
+
+      addDhikrModal.classList.remove('active');
+      renderLibraryScreen();
+    });
+  }
+
+  // Settings Modal & Options
   const openSettingsBtn = document.getElementById('btn-open-settings');
   const closeSettingsBtn = document.getElementById('btn-close-settings');
   if (openSettingsBtn && settingsModal) {
@@ -564,6 +657,61 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   if (closeSettingsBtn && settingsModal) {
     closeSettingsBtn.addEventListener('click', () => settingsModal.classList.remove('active'));
+  }
+
+  // Theme Buttons
+  document.querySelectorAll('.theme-pill-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      applyTheme(btn.dataset.theme);
+    });
+  });
+
+  // Settings Form Inputs Binding
+  const setVibCheck = document.getElementById('setting-vib-check');
+  const setVibIntensity = document.getElementById('setting-vib-intensity');
+  const setSndCheck = document.getElementById('setting-snd-check');
+  const setSoundPreset = document.getElementById('setting-sound-preset');
+  const setAutoCheck = document.getElementById('setting-auto-check');
+
+  if (setVibCheck) {
+    setVibCheck.checked = state.vibrationEnabled;
+    setVibCheck.addEventListener('change', (e) => {
+      state.vibrationEnabled = e.target.checked;
+      saveSettings();
+      renderCounterScreen();
+    });
+  }
+  if (setVibIntensity) {
+    setVibIntensity.value = state.vibrationIntensity;
+    setVibIntensity.addEventListener('change', (e) => {
+      state.vibrationIntensity = e.target.value;
+      saveSettings();
+      triggerHaptic();
+    });
+  }
+  if (setSndCheck) {
+    setSndCheck.checked = state.soundEnabled;
+    setSndCheck.addEventListener('change', (e) => {
+      state.soundEnabled = e.target.checked;
+      saveSettings();
+      renderCounterScreen();
+    });
+  }
+  if (setSoundPreset) {
+    setSoundPreset.value = state.soundPreset;
+    setSoundPreset.addEventListener('change', (e) => {
+      state.soundPreset = e.target.value;
+      saveSettings();
+      playClickSound();
+    });
+  }
+  if (setAutoCheck) {
+    setAutoCheck.checked = state.autoAdvance;
+    setAutoCheck.addEventListener('change', (e) => {
+      state.autoAdvance = e.target.checked;
+      saveSettings();
+      renderCounterScreen();
+    });
   }
 
   // Celebration Modal Close
@@ -595,22 +743,22 @@ document.addEventListener('DOMContentLoaded', () => {
   if (btnCreateGroup && groupEditorModal) {
     btnCreateGroup.addEventListener('click', () => {
       groupEditorModal.classList.add('active');
-      // Populate Dhikr checklist from Library
       const checklistContainer = document.getElementById('group-athkar-select-list');
       if (checklistContainer) {
         checklistContainer.innerHTML = '';
-        ATHKAR_LIBRARY.forEach(item => {
+        const fullLib = getFullLibrary();
+        fullLib.forEach(item => {
           const div = document.createElement('div');
           div.style.display = 'flex';
           div.style.alignItems = 'center';
-          div.style.justifyElement = 'space-between';
+          div.style.justifyContent = 'space-between';
           div.style.gap = '8px';
           div.style.padding = '8px 0';
           div.style.borderBottom = '1px solid rgba(255,255,255,0.08)';
           div.innerHTML = `
             <input type="checkbox" id="chk_${item.id}" value="${item.id}" style="width:18px; height:18px; accent-color: var(--gold-main)">
             <label for="chk_${item.id}" style="flex:1; font-size:0.9rem; font-family: var(--font-quran);">${item.text}</label>
-            <input type="number" id="target_${item.id}" value="${item.defaultTarget}" min="1" max="9999" style="width:60px; padding:4px; border-radius:6px; border:1px solid rgba(255,255,255,0.2); background:rgba(0,0,0,0.4); color:#fff; text-align:center;">
+            <input type="number" id="target_${item.id}" value="${item.defaultTarget || 33}" min="1" max="9999" style="width:60px; padding:4px; border-radius:6px; border:1px solid rgba(255,255,255,0.2); background:rgba(0,0,0,0.4); color:var(--text-main); text-align:center;">
           `;
           checklistContainer.appendChild(div);
         });
@@ -634,16 +782,16 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
 
-      // Collect selected items
       const selectedItems = [];
-      ATHKAR_LIBRARY.forEach(item => {
+      const fullLib = getFullLibrary();
+      fullLib.forEach(item => {
         const chk = document.getElementById(`chk_${item.id}`);
         const tgt = document.getElementById(`target_${item.id}`);
         if (chk && chk.checked) {
           selectedItems.push({
             id: item.id,
             text: item.text,
-            target: parseInt(tgt ? tgt.value : item.defaultTarget, 10) || 33,
+            target: parseInt(tgt ? tgt.value : (item.defaultTarget || 33), 10) || 33,
             virtue: item.virtue,
             category: item.category
           });
@@ -673,41 +821,9 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Settings Toggles inside Settings Modal
-  const setVibCheck = document.getElementById('setting-vib-check');
-  const setSndCheck = document.getElementById('setting-snd-check');
-  const setAutoCheck = document.getElementById('setting-auto-check');
-
-  if (setVibCheck) {
-    setVibCheck.checked = state.vibrationEnabled;
-    setVibCheck.addEventListener('change', (e) => {
-      state.vibrationEnabled = e.target.checked;
-      saveSettings();
-      renderCounterScreen();
-    });
-  }
-  if (setSndCheck) {
-    setSndCheck.checked = state.soundEnabled;
-    setSndCheck.addEventListener('change', (e) => {
-      state.soundEnabled = e.target.checked;
-      saveSettings();
-      renderCounterScreen();
-    });
-  }
-  if (setAutoCheck) {
-    setAutoCheck.checked = state.autoAdvance;
-    setAutoCheck.addEventListener('change', (e) => {
-      state.autoAdvance = e.target.checked;
-      saveSettings();
-      renderCounterScreen();
-    });
-  }
-
-  // ==========================================
-  // PWA INSTALL PROMPT HANDLING
-  // ==========================================
+  // PWA Install Prompt handling (Banner install button in stats view)
   const pwaInstallBanner = document.getElementById('pwa-install-banner');
-  const btnInstallPwa = document.getElementById('btn-install-pwa');
+  const btnBannerInstall = document.getElementById('btn-banner-install');
 
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
@@ -715,8 +831,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (pwaInstallBanner) pwaInstallBanner.style.display = 'flex';
   });
 
-  if (btnInstallPwa) {
-    btnInstallPwa.addEventListener('click', async () => {
+  if (btnBannerInstall) {
+    btnBannerInstall.addEventListener('click', async () => {
       if (state.deferredInstallPrompt) {
         state.deferredInstallPrompt.prompt();
         const { outcome } = await state.deferredInstallPrompt.userChoice;
