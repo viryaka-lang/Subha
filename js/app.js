@@ -1,6 +1,6 @@
 /**
  * السبحة الرقمية الحديثة - Subhah PWA Logic
- * Advanced Themes, Sound Presets, Vibration Intensity & Custom Library Additions
+ * Advanced Themes, Sound Presets, Vibration Intensity, Custom Library & Completion Sound Selector
  */
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -13,6 +13,7 @@ document.addEventListener('DOMContentLoaded', () => {
     vibrationIntensity: localStorage.getItem('subha_vib_intensity') || 'medium', // light, medium, strong, double
     soundEnabled: JSON.parse(localStorage.getItem('subha_sound') ?? 'true'),
     soundPreset: localStorage.getItem('subha_sound_preset') || 'wood', // wood, crystal, metal, beep
+    completionSoundPreset: localStorage.getItem('subha_completion_preset') || 'bell', // bell, fanfare, harp, bowl, knock, silent
     autoAdvance: JSON.parse(localStorage.getItem('subha_auto_advance') ?? 'true'),
     theme: localStorage.getItem('subha_theme') || 'emerald', // emerald, midnight, sapphire, amber, light
 
@@ -45,13 +46,11 @@ document.addEventListener('DOMContentLoaded', () => {
     document.documentElement.setAttribute('data-theme', themeName);
     localStorage.setItem('subha_theme', themeName);
 
-    // Update Theme Buttons UI
     document.querySelectorAll('.theme-pill-btn').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.theme === themeName);
     });
   }
 
-  // Combined Library
   function getFullLibrary() {
     return [...ATHKAR_LIBRARY, ...state.userCustomAthkar];
   }
@@ -74,7 +73,7 @@ document.addEventListener('DOMContentLoaded', () => {
     saveStats();
   }
 
-  // Web Audio Context for zero-dependency sound synthesis
+  // Web Audio Context
   let audioCtx = null;
   function getAudioContext() {
     if (!audioCtx) {
@@ -87,7 +86,7 @@ document.addEventListener('DOMContentLoaded', () => {
     return audioCtx;
   }
 
-  // Sound Synthesizers for Selected Presets
+  // Sound Synthesizer for Step Taps
   function playClickSound() {
     if (!state.soundEnabled) return;
     try {
@@ -97,7 +96,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
       switch (state.soundPreset) {
         case 'crystal':
-          // Soft Crystal Chime
           osc.type = 'triangle';
           osc.frequency.setValueAtTime(1200, ctx.currentTime);
           osc.frequency.exponentialRampToValueAtTime(600, ctx.currentTime + 0.05);
@@ -106,7 +104,6 @@ document.addEventListener('DOMContentLoaded', () => {
           break;
 
         case 'metal':
-          // Metallic Ring
           osc.type = 'sawtooth';
           osc.frequency.setValueAtTime(800, ctx.currentTime);
           osc.frequency.exponentialRampToValueAtTime(250, ctx.currentTime + 0.04);
@@ -115,7 +112,6 @@ document.addEventListener('DOMContentLoaded', () => {
           break;
 
         case 'beep':
-          // Digital Beep
           osc.type = 'sine';
           osc.frequency.setValueAtTime(880, ctx.currentTime);
           gain.gain.setValueAtTime(0.1, ctx.currentTime);
@@ -124,7 +120,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
         case 'wood':
         default:
-          // Classic Wood Click
           osc.type = 'sine';
           osc.frequency.setValueAtTime(450, ctx.currentTime);
           osc.frequency.exponentialRampToValueAtTime(120, ctx.currentTime + 0.04);
@@ -142,35 +137,131 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  // Play Target Completion Bell Sound
+  // Synthesize Selected Completion Sound Preset
   function playCompletionChime() {
     if (!state.soundEnabled) return;
+    if (state.completionSoundPreset === 'silent') return;
+
     try {
       const ctx = getAudioContext();
-      const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
-      notes.forEach((freq, idx) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
 
-        osc.type = 'triangle';
-        osc.frequency.value = freq;
+      switch (state.completionSoundPreset) {
+        case 'fanfare': {
+          // Grand Fanfare Arpeggio: C5 - G5 - C6 - E6
+          const fanfareNotes = [523.25, 698.46, 783.99, 1046.50, 1318.51];
+          fanfareNotes.forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.value = freq;
 
-        const startTime = ctx.currentTime + idx * 0.1;
-        gain.gain.setValueAtTime(0.25, startTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.6);
+            const startTime = ctx.currentTime + idx * 0.09;
+            gain.gain.setValueAtTime(0.28, startTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.7);
 
-        osc.connect(gain);
-        gain.connect(ctx.destination);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(startTime);
+            osc.stop(startTime + 0.7);
+          });
+          break;
+        }
 
-        osc.start(startTime);
-        osc.stop(startTime + 0.6);
-      });
+        case 'harp': {
+          // Gentle Harp Cascading Chords
+          const harpNotes = [440, 554.37, 659.25, 880, 1108.73];
+          harpNotes.forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.value = freq;
+
+            const startTime = ctx.currentTime + idx * 0.07;
+            gain.gain.setValueAtTime(0.22, startTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.8);
+
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(startTime);
+            osc.stop(startTime + 0.8);
+          });
+          break;
+        }
+
+        case 'bowl': {
+          // Deep Zen Meditation Bowl / Gong
+          const osc1 = ctx.createOscillator();
+          const osc2 = ctx.createOscillator();
+          const gain = ctx.createGain();
+
+          osc1.type = 'sine';
+          osc1.frequency.setValueAtTime(216, ctx.currentTime);
+
+          osc2.type = 'triangle';
+          osc2.frequency.setValueAtTime(432, ctx.currentTime);
+
+          gain.gain.setValueAtTime(0.35, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 1.6);
+
+          osc1.connect(gain);
+          osc2.connect(gain);
+          gain.connect(ctx.destination);
+
+          osc1.start();
+          osc2.start();
+          osc1.stop(ctx.currentTime + 1.6);
+          osc2.stop(ctx.currentTime + 1.6);
+          break;
+        }
+
+        case 'knock': {
+          // Warm Double Knock
+          [0, 0.12].forEach(delay => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(320, ctx.currentTime + delay);
+            osc.frequency.exponentialRampToValueAtTime(80, ctx.currentTime + delay + 0.08);
+
+            gain.gain.setValueAtTime(0.3, ctx.currentTime + delay);
+            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + 0.08);
+
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(ctx.currentTime + delay);
+            osc.stop(ctx.currentTime + delay + 0.08);
+          });
+          break;
+        }
+
+        case 'bell':
+        default: {
+          // Classic Golden Bell Ascending
+          const bellNotes = [523.25, 659.25, 783.99, 1046.50];
+          bellNotes.forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.value = freq;
+
+            const startTime = ctx.currentTime + idx * 0.1;
+            gain.gain.setValueAtTime(0.25, startTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.6);
+
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(startTime);
+            osc.stop(startTime + 0.6);
+          });
+          break;
+        }
+      }
     } catch (e) {
-      console.warn("Chime audio error", e);
+      console.warn("Completion chime audio error", e);
     }
   }
 
-  // Trigger Vibration according to selected intensity
+  // Trigger Vibration
   function triggerHaptic(customPattern = null) {
     if (!state.vibrationEnabled) return;
     if (!('vibrate' in navigator)) return;
@@ -203,6 +294,7 @@ document.addEventListener('DOMContentLoaded', () => {
     localStorage.setItem('subha_vib_intensity', state.vibrationIntensity);
     localStorage.setItem('subha_sound', JSON.stringify(state.soundEnabled));
     localStorage.setItem('subha_sound_preset', state.soundPreset);
+    localStorage.setItem('subha_completion_preset', state.completionSoundPreset);
     localStorage.setItem('subha_auto_advance', JSON.stringify(state.autoAdvance));
     localStorage.setItem('subha_theme', state.theme);
   }
@@ -228,9 +320,6 @@ document.addEventListener('DOMContentLoaded', () => {
     localStorage.setItem('subha_custom_library', JSON.stringify(state.userCustomAthkar));
   }
 
-  // ==========================================
-  // ALL GROUPS & DHIKR HELPERS
-  // ==========================================
   function getAllGroups() {
     return [...PRESET_GROUPS, ...state.customGroups];
   }
@@ -288,7 +377,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const groupEditorModal = document.getElementById('modal-group-editor');
   const addDhikrModal = document.getElementById('modal-add-library-dhikr');
 
-  // Renders
+  // Render Functions
   function renderCounterScreen() {
     const group = getActiveGroup();
     const item = getActiveDhikrItem();
@@ -458,7 +547,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Incrementor
+  // Increment Counter
   function incrementCounter(e) {
     const group = getActiveGroup();
     const item = getActiveDhikrItem();
@@ -606,7 +695,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Open Add Dhikr to Library Modal
+  // Open Add Dhikr Modal
   const openAddDhikrBtn = document.getElementById('btn-open-add-dhikr-modal');
   const closeAddDhikrBtn = document.getElementById('btn-close-add-dhikr');
   const saveNewDhikrBtn = document.getElementById('btn-save-new-library-dhikr');
@@ -671,6 +760,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const setVibIntensity = document.getElementById('setting-vib-intensity');
   const setSndCheck = document.getElementById('setting-snd-check');
   const setSoundPreset = document.getElementById('setting-sound-preset');
+  const setCompletionPreset = document.getElementById('setting-completion-preset');
   const setAutoCheck = document.getElementById('setting-auto-check');
 
   if (setVibCheck) {
@@ -703,6 +793,14 @@ document.addEventListener('DOMContentLoaded', () => {
       state.soundPreset = e.target.value;
       saveSettings();
       playClickSound();
+    });
+  }
+  if (setCompletionPreset) {
+    setCompletionPreset.value = state.completionSoundPreset;
+    setCompletionPreset.addEventListener('change', (e) => {
+      state.completionSoundPreset = e.target.value;
+      saveSettings();
+      playCompletionChime(); // Live audio preview on select
     });
   }
   if (setAutoCheck) {
@@ -821,7 +919,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // PWA Install Prompt handling (Banner install button in stats view)
+  // PWA Install Prompt handling
   const pwaInstallBanner = document.getElementById('pwa-install-banner');
   const btnBannerInstall = document.getElementById('btn-banner-install');
 

@@ -22,7 +22,7 @@
 <body>
 
   <div id="app">
-    <!-- Application Header (Header install icon removed per request) -->
+    <!-- Application Header -->
     <header class="app-header">
       <div class="brand-info">
         <div class="brand-icon">📿</div>
@@ -228,7 +228,7 @@
       </div>
 
       <div class="form-group">
-        <label for="setting-vib-intensity" class="form-label">شدة الاهتزاز (Vibration Intensity):</label>
+        <label for="setting-vib-intensity" class="form-label">شدة الاهتزاز مع كل خطوة:</label>
         <select id="setting-vib-intensity" class="form-select">
           <option value="light">خفيف (20ms)</option>
           <option value="medium" selected>متوسط (40ms)</option>
@@ -237,19 +237,32 @@
         </select>
       </div>
 
-      <!-- Sound Option & Presets -->
+      <!-- Sound Option & Step Preset -->
       <div class="form-group" style="display:flex; align-items:center; justify-content:space-between; margin-top:16px;">
         <label for="setting-snd-check" class="form-label" style="margin:0;">تفعيل الصوت (Sound)</label>
         <input type="checkbox" id="setting-snd-check" style="width:20px; height:20px; accent-color: var(--gold-main)">
       </div>
 
       <div class="form-group">
-        <label for="setting-sound-preset" class="form-label">نوع صوت التسبيح (Sound Type):</label>
+        <label for="setting-sound-preset" class="form-label">صوت النقرة مع كل تسبيحة:</label>
         <select id="setting-sound-preset" class="form-select">
           <option value="wood" selected>نقرة خشب كلاسيكية (Classic Wood)</option>
           <option value="crystal">نقرة بلورية ناعمة (Soft Crystal)</option>
           <option value="metal">خرز معدني (Metallic Bead)</option>
           <option value="beep">بيپ رقمي (Digital Beep)</option>
+        </select>
+      </div>
+
+      <!-- Completion Sound Preset Selector -->
+      <div class="form-group">
+        <label for="setting-completion-preset" class="form-label">نغمة التنبيه عند إتمام الذكر (Completion Sound):</label>
+        <select id="setting-completion-preset" class="form-select">
+          <option value="bell" selected>🔔 جرس ذهبي كلاسيكي (Golden Bell)</option>
+          <option value="fanfare">🎉 نغمة إنجاز مبارك (Grand Fanfare)</option>
+          <option value="harp">✨ هارب وقيثارة ناعمة (Gentle Harp)</option>
+          <option value="bowl">🧘 وعاء الطمأنينة والخشوع (Deep Zen Bowl)</option>
+          <option value="knock">🪵 تكتكة مزدوجة دافئة (Double Knock)</option>
+          <option value="silent">🔇 صامت (اهتزاز وتنبيه بصري فقط)</option>
         </select>
       </div>
 
@@ -260,7 +273,7 @@
       </div>
 
       <div style="margin-top:24px; text-align:center; font-size:0.8rem; color:var(--text-muted);">
-        السبحة الرقمية الحديثة - الإصدار 2.5 (PWA)
+        السبحة الرقمية الحديثة - الإصدار 3.0 (PWA)
       </div>
     </div>
   </div>
