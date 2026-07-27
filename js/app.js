@@ -1,6 +1,6 @@
 /**
  * السبحة الرقمية الحديثة - Subhah PWA Logic
- * Advanced Themes, Sound Presets, Vibration Intensity, Custom Library & Completion Sound Selector
+ * Free Mode, Advanced Group Editor (Copy, Edit, Reorder, Batch Target Adjustment)
  */
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -15,7 +15,10 @@ document.addEventListener('DOMContentLoaded', () => {
     soundPreset: localStorage.getItem('subha_sound_preset') || 'wood', // wood, crystal, metal, beep
     completionSoundPreset: localStorage.getItem('subha_completion_preset') || 'bell', // bell, fanfare, harp, bowl, knock, silent
     autoAdvance: JSON.parse(localStorage.getItem('subha_auto_advance') ?? 'true'),
-    theme: localStorage.getItem('subha_theme') || 'emerald', // emerald, midnight, sapphire, amber, light
+    theme: localStorage.getItem('subha_theme') || 'emerald',
+
+    // Free Mode Target
+    freeModeTarget: parseInt(localStorage.getItem('subha_free_target') || '33', 10),
 
     // User Custom Athkar in Library
     userCustomAthkar: JSON.parse(localStorage.getItem('subha_custom_library') || '[]'),
@@ -28,6 +31,10 @@ document.addEventListener('DOMContentLoaded', () => {
     // Active Counter State
     currentCount: parseInt(localStorage.getItem('subha_current_count') || '0', 10),
 
+    // Group Editor Transient State
+    editingGroupId: null,
+    editingGroupItems: [], // [{ id, text, target, virtue, category }]
+
     // Stats
     todayCount: parseInt(localStorage.getItem('subha_today_count') || '0', 10),
     totalCount: parseInt(localStorage.getItem('subha_total_count') || '0', 10),
@@ -36,6 +43,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // PWA Prompt
     deferredInstallPrompt: null
+  };
+
+  // Free Mode Preset Definition
+  const FREE_MODE_GROUP = {
+    id: "preset_free_mode",
+    title: "السبحة الحرة (Free Mode)",
+    icon: "⚡️",
+    description: "تسبيح حر مطلق دون نَص محدد",
+    isPreset: true,
+    items: [
+      { id: "free_dhikr", text: "تسبيح حر بدون نَص محدد ⚡️", target: state.freeModeTarget, virtue: "اذكر الله بما يفتح به عليك من التسابيح والأدعية.", category: "سبحة حرة" }
+    ]
   };
 
   // Apply Theme on Boot
@@ -86,7 +105,7 @@ document.addEventListener('DOMContentLoaded', () => {
     return audioCtx;
   }
 
-  // Sound Synthesizer for Step Taps
+  // Sound Synthesizers
   function playClickSound() {
     if (!state.soundEnabled) return;
     try {
@@ -137,7 +156,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  // Synthesize Selected Completion Sound Preset
   function playCompletionChime() {
     if (!state.soundEnabled) return;
     if (state.completionSoundPreset === 'silent') return;
@@ -147,7 +165,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
       switch (state.completionSoundPreset) {
         case 'fanfare': {
-          // Grand Fanfare Arpeggio: C5 - G5 - C6 - E6
           const fanfareNotes = [523.25, 698.46, 783.99, 1046.50, 1318.51];
           fanfareNotes.forEach((freq, idx) => {
             const osc = ctx.createOscillator();
@@ -168,7 +185,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         case 'harp': {
-          // Gentle Harp Cascading Chords
           const harpNotes = [440, 554.37, 659.25, 880, 1108.73];
           harpNotes.forEach((freq, idx) => {
             const osc = ctx.createOscillator();
@@ -189,7 +205,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         case 'bowl': {
-          // Deep Zen Meditation Bowl / Gong
           const osc1 = ctx.createOscillator();
           const osc2 = ctx.createOscillator();
           const gain = ctx.createGain();
@@ -215,7 +230,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         case 'knock': {
-          // Warm Double Knock
           [0, 0.12].forEach(delay => {
             const osc = ctx.createOscillator();
             const gain = ctx.createGain();
@@ -236,7 +250,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
         case 'bell':
         default: {
-          // Classic Golden Bell Ascending
           const bellNotes = [523.25, 659.25, 783.99, 1046.50];
           bellNotes.forEach((freq, idx) => {
             const osc = ctx.createOscillator();
@@ -297,6 +310,7 @@ document.addEventListener('DOMContentLoaded', () => {
     localStorage.setItem('subha_completion_preset', state.completionSoundPreset);
     localStorage.setItem('subha_auto_advance', JSON.stringify(state.autoAdvance));
     localStorage.setItem('subha_theme', state.theme);
+    localStorage.setItem('subha_free_target', state.freeModeTarget.toString());
   }
 
   function saveStats() {
@@ -321,7 +335,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function getAllGroups() {
-    return [...PRESET_GROUPS, ...state.customGroups];
+    return [FREE_MODE_GROUP, ...PRESET_GROUPS, ...state.customGroups];
   }
 
   function getActiveGroup() {
@@ -331,6 +345,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function getActiveDhikrItem() {
     const group = getActiveGroup();
+    if (group.id === "preset_free_mode") {
+      return {
+        id: "free_dhikr",
+        text: "تسبيح حر بدون نَص محدد ⚡️",
+        target: state.freeModeTarget,
+        virtue: "اذكر الله بما يفتح به عليك من التسابيح والأدعية.",
+        category: "سبحة حرة"
+      };
+    }
     if (!group.items || group.items.length === 0) {
       return { id: "custom", text: "سُبْحَانَ اللَّهِ", target: 33 };
     }
@@ -350,6 +373,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const activeGroupTitleEl = document.getElementById('active-group-title');
   const activeGroupSubEl = document.getElementById('active-group-sub');
   const activeGroupIconEl = document.getElementById('active-group-icon');
+
+  const freeModePillsBarEl = document.getElementById('free-mode-target-pills');
 
   const dhikrCategoryTagEl = document.getElementById('dhikr-category-tag');
   const dhikrTextDisplayEl = document.getElementById('dhikr-text-display');
@@ -377,23 +402,38 @@ document.addEventListener('DOMContentLoaded', () => {
   const groupEditorModal = document.getElementById('modal-group-editor');
   const addDhikrModal = document.getElementById('modal-add-library-dhikr');
 
-  // Render Functions
+  // Render Counter View
   function renderCounterScreen() {
     const group = getActiveGroup();
     const item = getActiveDhikrItem();
 
+    const isFreeMode = group.id === "preset_free_mode";
+
     if (activeGroupTitleEl) activeGroupTitleEl.textContent = group.title;
-    if (activeGroupSubEl) activeGroupSubEl.textContent = `الذكر ${state.activeDhikrIndex + 1} من ${group.items.length}`;
+    if (activeGroupSubEl) {
+      activeGroupSubEl.textContent = isFreeMode ? "تسبيح حر ومفتوح" : `الذكر ${state.activeDhikrIndex + 1} من ${group.items.length}`;
+    }
     if (activeGroupIconEl) activeGroupIconEl.textContent = group.icon || "📿";
+
+    // Show/Hide Free Mode Target Pills
+    if (freeModePillsBarEl) {
+      freeModePillsBarEl.style.display = isFreeMode ? 'flex' : 'none';
+      if (isFreeMode) {
+        document.querySelectorAll('.target-pill-btn').forEach(btn => {
+          const tVal = parseInt(btn.dataset.target, 10);
+          btn.classList.toggle('active', tVal === state.freeModeTarget);
+        });
+      }
+    }
 
     if (dhikrCategoryTagEl) dhikrCategoryTagEl.textContent = item.category || "أذكار";
     if (dhikrTextDisplayEl) dhikrTextDisplayEl.textContent = item.text;
     if (dhikrVirtueHintEl) dhikrVirtueHintEl.textContent = item.virtue || "";
 
     if (counterNumberEl) counterNumberEl.textContent = state.currentCount;
-    const target = item.target || 33;
+    const target = isFreeMode ? state.freeModeTarget : (item.target || 33);
     if (counterTargetLabelEl) {
-      counterTargetLabelEl.textContent = target > 0 ? `الهدف: ${target}` : "هدف مفتوح";
+      counterTargetLabelEl.textContent = target > 0 ? `الهدف: ${target}` : "هدف مفتوح ∞";
     }
 
     if (ringProgressEl) {
@@ -418,6 +458,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (statStreakEl) statStreakEl.textContent = state.streakDays.toLocaleString('ar-EG');
   }
 
+  // Render Groups View with Copy / Edit / Delete Actions
   function renderGroupsScreen() {
     const presetContainer = document.getElementById('preset-groups-list');
     const customContainer = document.getElementById('custom-groups-list');
@@ -436,9 +477,18 @@ document.addEventListener('DOMContentLoaded', () => {
             <div class="group-details-desc">${g.description}</div>
           </div>
         </div>
-        <div class="group-count-pill">${g.items.length} أذكار</div>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <button class="sm-btn btn-copy-group" title="نسخ المجموعة وتعديلها">📋 نسخ</button>
+          <div class="group-count-pill">${g.items.length} أذكار</div>
+        </div>
       `;
-      el.addEventListener('click', () => {
+
+      el.addEventListener('click', (e) => {
+        if (e.target.classList.contains('btn-copy-group')) {
+          e.stopPropagation();
+          duplicateGroup(g);
+          return;
+        }
         state.activeGroupId = g.id;
         state.activeDhikrIndex = 0;
         state.currentCount = 0;
@@ -446,13 +496,14 @@ document.addEventListener('DOMContentLoaded', () => {
         renderCounterScreen();
         switchTab('tab-counter');
       });
+
       presetContainer.appendChild(el);
     });
 
     if (customContainer) {
       customContainer.innerHTML = '';
       if (state.customGroups.length === 0) {
-        customContainer.innerHTML = `<div style="text-align:center; color: var(--text-muted); font-size:0.85rem; padding:16px;">لا توجد مجموعات مخصصة حتى الآن. أضف مجموعتك الخاصة!</div>`;
+        customContainer.innerHTML = `<div style="text-align:center; color: var(--text-muted); font-size:0.85rem; padding:16px;">لا توجد مجموعات مخصصة حتى الآن. أضف مجموعتك الخاصة أو انسخ إحدى المجموعات الجاهزة!</div>`;
       } else {
         state.customGroups.forEach((g, idx) => {
           const isSelected = g.id === state.activeGroupId;
@@ -467,24 +518,39 @@ document.addEventListener('DOMContentLoaded', () => {
               </div>
             </div>
             <div style="display:flex; gap:6px; align-items:center;">
-              <button class="sm-btn btn-delete-custom" data-idx="${idx}">حذف</button>
-              <div class="group-count-pill">مخصصة</div>
+              <button class="sm-btn btn-edit-custom" data-idx="${idx}" title="تعديل إعادة الترتيب والأهداف">✏️ تعديل</button>
+              <button class="sm-btn btn-copy-group" title="نسخ المجموعة">📋</button>
+              <button class="sm-btn btn-delete-custom" data-idx="${idx}" title="حذف المجموعة">🗑️</button>
             </div>
           `;
+
           el.addEventListener('click', (e) => {
-            if (e.target.classList.contains('btn-delete-custom')) {
+            if (e.target.classList.contains('btn-edit-custom')) {
               e.stopPropagation();
-              state.customGroups.splice(idx, 1);
-              saveCustomGroups();
-              if (state.activeGroupId === g.id) {
-                state.activeGroupId = PRESET_GROUPS[0].id;
-                state.activeDhikrIndex = 0;
-                state.currentCount = 0;
-                saveActiveState();
-              }
-              renderGroupsScreen();
+              openGroupEditor(g);
               return;
             }
+            if (e.target.classList.contains('btn-copy-group')) {
+              e.stopPropagation();
+              duplicateGroup(g);
+              return;
+            }
+            if (e.target.classList.contains('btn-delete-custom')) {
+              e.stopPropagation();
+              if (confirm(`هل أنت تأكد من حذف مجموعة "${g.title}"؟`)) {
+                state.customGroups.splice(idx, 1);
+                saveCustomGroups();
+                if (state.activeGroupId === g.id) {
+                  state.activeGroupId = PRESET_GROUPS[0].id;
+                  state.activeDhikrIndex = 0;
+                  state.currentCount = 0;
+                  saveActiveState();
+                }
+                renderGroupsScreen();
+              }
+              return;
+            }
+
             state.activeGroupId = g.id;
             state.activeDhikrIndex = 0;
             state.currentCount = 0;
@@ -492,6 +558,7 @@ document.addEventListener('DOMContentLoaded', () => {
             renderCounterScreen();
             switchTab('tab-counter');
           });
+
           customContainer.appendChild(el);
         });
       }
@@ -547,11 +614,158 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  // Duplicate / Copy any Group
+  function duplicateGroup(groupToCopy) {
+    const copiedGroup = {
+      id: `custom_${Date.now()}`,
+      title: `${groupToCopy.title} (نسخة)`,
+      icon: groupToCopy.icon || '📿',
+      description: groupToCopy.description || 'نسخة مخصصة',
+      isPreset: false,
+      items: JSON.parse(JSON.stringify(groupToCopy.items))
+    };
+    state.customGroups.push(copiedGroup);
+    saveCustomGroups();
+    renderGroupsScreen();
+    // Open editor for the new copied group
+    openGroupEditor(copiedGroup);
+  }
+
+  // Open Group Editor Modal for Creation or Edit
+  function openGroupEditor(groupToEdit = null) {
+    if (!groupEditorModal) return;
+    
+    state.editingGroupId = groupToEdit ? groupToEdit.id : null;
+    const modalTitleEl = document.getElementById('group-editor-modal-title');
+    const nameInput = document.getElementById('custom-group-name');
+    const iconInput = document.getElementById('custom-group-icon');
+
+    if (modalTitleEl) {
+      modalTitleEl.textContent = groupToEdit ? `تعديل مجموعة: ${groupToEdit.title}` : 'إنشاء مجموعة أذكار مخصصة';
+    }
+    if (nameInput) nameInput.value = groupToEdit ? groupToEdit.title : '';
+    if (iconInput) iconInput.value = groupToEdit ? (groupToEdit.icon || '📿') : '📿';
+
+    // Populate Selected List Items
+    if (groupToEdit) {
+      state.editingGroupItems = JSON.parse(JSON.stringify(groupToEdit.items));
+    } else {
+      state.editingGroupItems = [];
+    }
+
+    renderGroupEditorChecklist();
+    groupEditorModal.classList.add('active');
+  }
+
+  // Render Group Editor Checklist & Item Reordering Controls
+  function renderGroupEditorChecklist() {
+    const checklistContainer = document.getElementById('group-athkar-select-list');
+    if (!checklistContainer) return;
+
+    checklistContainer.innerHTML = '';
+    const fullLib = getFullLibrary();
+
+    // Group items into selected vs available
+    fullLib.forEach(item => {
+      // Find index in editingGroupItems if selected
+      const existingIdx = state.editingGroupItems.findIndex(i => i.id === item.id);
+      const isSelected = existingIdx !== -1;
+      const targetVal = isSelected ? state.editingGroupItems[existingIdx].target : (item.defaultTarget || 33);
+
+      const div = document.createElement('div');
+      div.style.display = 'flex';
+      div.style.alignItems = 'center';
+      div.style.justifyContent = 'space-between';
+      div.style.gap = '8px';
+      div.style.padding = '8px 0';
+      div.style.borderBottom = '1px solid rgba(255,255,255,0.08)';
+
+      div.innerHTML = `
+        <div style="display:flex; align-items:center; gap:8px; flex:1;">
+          <input type="checkbox" id="chk_${item.id}" ${isSelected ? 'checked' : ''} style="width:18px; height:18px; accent-color: var(--gold-main)">
+          <label for="chk_${item.id}" style="font-size:0.9rem; font-family: var(--font-quran); line-height:1.4;">${item.text}</label>
+        </div>
+        <div style="display:flex; align-items:center; gap:6px;">
+          ${isSelected ? `
+            <button type="button" class="reorder-btn btn-move-up" data-id="${item.id}" title="تحريك لأعلى">▲</button>
+            <button type="button" class="reorder-btn btn-move-down" data-id="${item.id}" title="تحريك لأسفل">▼</button>
+          ` : ''}
+          <input type="number" id="target_${item.id}" value="${targetVal}" min="1" max="9999" style="width:58px; padding:4px; border-radius:6px; border:1px solid rgba(255,255,255,0.2); background:rgba(0,0,0,0.4); color:var(--text-main); text-align:center;">
+        </div>
+      `;
+
+      // Event Listeners for Checkbox and Reordering
+      const chk = div.querySelector(`#chk_${item.id}`);
+      chk.addEventListener('change', (e) => {
+        const tgtVal = parseInt(div.querySelector(`#target_${item.id}`).value, 10) || 33;
+        if (e.target.checked) {
+          if (!state.editingGroupItems.some(i => i.id === item.id)) {
+            state.editingGroupItems.push({
+              id: item.id,
+              text: item.text,
+              target: tgtVal,
+              virtue: item.virtue,
+              category: item.category
+            });
+          }
+        } else {
+          state.editingGroupItems = state.editingGroupItems.filter(i => i.id !== item.id);
+        }
+        renderGroupEditorChecklist();
+      });
+
+      const btnUp = div.querySelector('.btn-move-up');
+      const btnDown = div.querySelector('.btn-move-down');
+
+      if (btnUp) {
+        btnUp.addEventListener('click', () => {
+          const idx = state.editingGroupItems.findIndex(i => i.id === item.id);
+          if (idx > 0) {
+            const temp = state.editingGroupItems[idx];
+            state.editingGroupItems[idx] = state.editingGroupItems[idx - 1];
+            state.editingGroupItems[idx - 1] = temp;
+            renderGroupEditorChecklist();
+          }
+        });
+      }
+
+      if (btnDown) {
+        btnDown.addEventListener('click', () => {
+          const idx = state.editingGroupItems.findIndex(i => i.id === item.id);
+          if (idx !== -1 && idx < state.editingGroupItems.length - 1) {
+            const temp = state.editingGroupItems[idx];
+            state.editingGroupItems[idx] = state.editingGroupItems[idx + 1];
+            state.editingGroupItems[idx + 1] = temp;
+            renderGroupEditorChecklist();
+          }
+        });
+      }
+
+      checklistContainer.appendChild(div);
+    });
+  }
+
+  // Batch Apply Target to All Selected Athkar
+  const btnApplyBatchTarget = document.getElementById('btn-apply-batch-target');
+  if (btnApplyBatchTarget) {
+    btnApplyBatchTarget.addEventListener('click', () => {
+      const batchValInput = document.getElementById('batch-target-val');
+      const targetVal = parseInt(batchValInput ? batchValInput.value : '100', 10) || 100;
+
+      state.editingGroupItems.forEach(item => {
+        item.target = targetVal;
+      });
+
+      renderGroupEditorChecklist();
+      alert(`تم تطبيق الهدف (${targetVal}) على جميع الأذكار المحددة للمجموعة.`);
+    });
+  }
+
   // Increment Counter
   function incrementCounter(e) {
     const group = getActiveGroup();
     const item = getActiveDhikrItem();
-    const target = item.target || 33;
+    const target = group.id === "preset_free_mode" ? state.freeModeTarget : (item.target || 33);
 
     state.currentCount += 1;
     state.todayCount += 1;
@@ -586,9 +800,10 @@ document.addEventListener('DOMContentLoaded', () => {
     triggerHaptic([100, 100, 200, 100, 300]);
     playCompletionChime();
 
-    const isLastDhikrInGroup = state.activeDhikrIndex >= group.items.length - 1;
+    const isFreeMode = group.id === "preset_free_mode";
+    const isLastDhikrInGroup = isFreeMode || (state.activeDhikrIndex >= group.items.length - 1);
 
-    if (state.autoAdvance) {
+    if (state.autoAdvance && !isFreeMode) {
       if (!isLastDhikrInGroup) {
         setTimeout(() => {
           state.activeDhikrIndex += 1;
@@ -600,7 +815,7 @@ document.addEventListener('DOMContentLoaded', () => {
         showCelebrationModal(group.title, true);
       }
     } else {
-      showCelebrationModal(item.text, isLastDhikrInGroup);
+      showCelebrationModal(isFreeMode ? "التسبيح الحر" : item.text, isLastDhikrInGroup);
     }
   }
 
@@ -636,6 +851,34 @@ document.addEventListener('DOMContentLoaded', () => {
   navItems.forEach(item => {
     item.addEventListener('click', () => {
       switchTab(item.dataset.tab);
+    });
+  });
+
+  // Free Mode Quick Launcher Button in Header & Groups
+  const btnFreeModeHeader = document.getElementById('btn-free-mode-quick');
+  const btnFreeModeLaunch = document.getElementById('btn-launch-free-mode');
+
+  function activateFreeMode() {
+    state.activeGroupId = "preset_free_mode";
+    state.activeDhikrIndex = 0;
+    state.currentCount = 0;
+    saveActiveState();
+    renderCounterScreen();
+    switchTab('tab-counter');
+  }
+
+  if (btnFreeModeHeader) btnFreeModeHeader.addEventListener('click', activateFreeMode);
+  if (btnFreeModeLaunch) btnFreeModeLaunch.addEventListener('click', activateFreeMode);
+
+  // Free Mode Target Pills Bar Selection
+  document.querySelectorAll('.target-pill-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const targetVal = parseInt(btn.dataset.target, 10);
+      state.freeModeTarget = targetVal;
+      state.currentCount = 0;
+      saveSettings();
+      saveActiveState();
+      renderCounterScreen();
     });
   });
 
@@ -755,7 +998,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  // Settings Form Inputs Binding
+  // Settings Form Binding
   const setVibCheck = document.getElementById('setting-vib-check');
   const setVibIntensity = document.getElementById('setting-vib-intensity');
   const setSndCheck = document.getElementById('setting-snd-check');
@@ -800,7 +1043,7 @@ document.addEventListener('DOMContentLoaded', () => {
     setCompletionPreset.addEventListener('change', (e) => {
       state.completionSoundPreset = e.target.value;
       saveSettings();
-      playCompletionChime(); // Live audio preview on select
+      playCompletionChime();
     });
   }
   if (setAutoCheck) {
@@ -833,34 +1076,14 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Custom Group Creation Form
+  // Custom Group Creation / Editing Form Save
   const btnCreateGroup = document.getElementById('btn-create-group');
   const btnSaveGroup = document.getElementById('btn-save-group-modal');
   const btnCloseGroupEditor = document.getElementById('btn-close-group-editor');
 
   if (btnCreateGroup && groupEditorModal) {
     btnCreateGroup.addEventListener('click', () => {
-      groupEditorModal.classList.add('active');
-      const checklistContainer = document.getElementById('group-athkar-select-list');
-      if (checklistContainer) {
-        checklistContainer.innerHTML = '';
-        const fullLib = getFullLibrary();
-        fullLib.forEach(item => {
-          const div = document.createElement('div');
-          div.style.display = 'flex';
-          div.style.alignItems = 'center';
-          div.style.justifyContent = 'space-between';
-          div.style.gap = '8px';
-          div.style.padding = '8px 0';
-          div.style.borderBottom = '1px solid rgba(255,255,255,0.08)';
-          div.innerHTML = `
-            <input type="checkbox" id="chk_${item.id}" value="${item.id}" style="width:18px; height:18px; accent-color: var(--gold-main)">
-            <label for="chk_${item.id}" style="flex:1; font-size:0.9rem; font-family: var(--font-quran);">${item.text}</label>
-            <input type="number" id="target_${item.id}" value="${item.defaultTarget || 33}" min="1" max="9999" style="width:60px; padding:4px; border-radius:6px; border:1px solid rgba(255,255,255,0.2); background:rgba(0,0,0,0.4); color:var(--text-main); text-align:center;">
-          `;
-          checklistContainer.appendChild(div);
-        });
-      }
+      openGroupEditor(null);
     });
   }
 
@@ -880,39 +1103,43 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
 
-      const selectedItems = [];
-      const fullLib = getFullLibrary();
-      fullLib.forEach(item => {
-        const chk = document.getElementById(`chk_${item.id}`);
-        const tgt = document.getElementById(`target_${item.id}`);
-        if (chk && chk.checked) {
-          selectedItems.push({
-            id: item.id,
-            text: item.text,
-            target: parseInt(tgt ? tgt.value : (item.defaultTarget || 33), 10) || 33,
-            virtue: item.virtue,
-            category: item.category
-          });
-        }
-      });
-
-      if (selectedItems.length === 0) {
+      if (state.editingGroupItems.length === 0) {
         alert('يرجى اختيار ذكر واحد على الأقل للمجموعة');
         return;
       }
 
-      const newGroup = {
-        id: `custom_${Date.now()}`,
-        title: title,
-        icon: icon || '📿',
-        description: `${selectedItems.length} أذكار مخصصة`,
-        isPreset: false,
-        items: selectedItems
-      };
+      // Sync individual targets from UI inputs
+      const finalItems = state.editingGroupItems.map(item => {
+        const tgtInput = document.getElementById(`target_${item.id}`);
+        return {
+          ...item,
+          target: parseInt(tgtInput ? tgtInput.value : item.target, 10) || 33
+        };
+      });
 
-      state.customGroups.push(newGroup);
+      if (state.editingGroupId) {
+        // Update existing custom group
+        const existingIdx = state.customGroups.findIndex(g => g.id === state.editingGroupId);
+        if (existingIdx !== -1) {
+          state.customGroups[existingIdx].title = title;
+          state.customGroups[existingIdx].icon = icon;
+          state.customGroups[existingIdx].items = finalItems;
+          state.customGroups[existingIdx].description = `${finalItems.length} أذكار مخصصة`;
+        }
+      } else {
+        // Save new group
+        const newGroup = {
+          id: `custom_${Date.now()}`,
+          title: title,
+          icon: icon || '📿',
+          description: `${finalItems.length} أذكار مخصصة`,
+          isPreset: false,
+          items: finalItems
+        };
+        state.customGroups.push(newGroup);
+      }
+
       saveCustomGroups();
-
       if (titleInput) titleInput.value = '';
       groupEditorModal.classList.remove('active');
       renderGroupsScreen();

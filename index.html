@@ -29,6 +29,9 @@
         <div class="brand-title">السبحة الرقمية</div>
       </div>
       <div class="header-actions">
+        <button id="btn-free-mode-quick" class="icon-btn" title="السبحة الحرة (بدون ذكر محدد)" style="width: auto; padding: 0 12px; border-radius: 20px; font-size: 0.85rem; gap: 6px; font-weight: 700; background: rgba(251, 191, 36, 0.2); border-color: var(--gold-main); color: var(--gold-main);">
+          ⚡️ السبحة الحرة
+        </button>
         <button id="btn-open-settings" class="icon-btn" title="الإعدادات">
           ⚙️
         </button>
@@ -49,6 +52,16 @@
             </div>
           </div>
           <span style="color: var(--gold-main); font-size: 0.9rem;">تغيير ▾</span>
+        </div>
+
+        <!-- Free Mode Target Switcher Pills (Visible only in Free Mode) -->
+        <div id="free-mode-target-pills" class="free-target-pills-bar" style="display:none;">
+          <span style="font-size:0.8rem; color:var(--text-muted); font-weight:700;">الهدف:</span>
+          <button class="target-pill-btn active" data-target="33">33</button>
+          <button class="target-pill-btn" data-target="100">100</button>
+          <button class="target-pill-btn" data-target="500">500</button>
+          <button class="target-pill-btn" data-target="1000">1000</button>
+          <button class="target-pill-btn" data-target="0">مفتوح ∞</button>
         </div>
 
         <!-- Active Dhikr Display Card -->
@@ -110,6 +123,18 @@
 
     <!-- Tab 2: Groups / المجموعات -->
     <section id="tab-groups" class="tab-content">
+      <!-- Free Mode Banner Button -->
+      <div id="btn-launch-free-mode" class="group-card-item" style="background: linear-gradient(135deg, rgba(251, 191, 36, 0.25) 0%, rgba(6, 78, 59, 0.7) 100%); border: 1.5px solid var(--gold-main); margin-bottom: 16px;">
+        <div class="group-item-left">
+          <div class="group-avatar" style="background: var(--gold-gradient); color: #022c22;">⚡️</div>
+          <div>
+            <div class="group-details-title" style="color: var(--gold-main);">السبحة الحرة (Free Mode)</div>
+            <div class="group-details-desc">تسبيح مفتوح أو بهدف محدد بدون التقيد بنص معين</div>
+          </div>
+        </div>
+        <div class="group-count-pill" style="background: var(--gold-main); color: #022c22;">بدء الآن ➔</div>
+      </div>
+
       <div class="section-header">
         <div class="section-title">المجموعات الجاهزة</div>
       </div>
@@ -273,7 +298,7 @@
       </div>
 
       <div style="margin-top:24px; text-align:center; font-size:0.8rem; color:var(--text-muted);">
-        السبحة الرقمية الحديثة - الإصدار 3.0 (PWA)
+        السبحة الرقمية الحديثة - الإصدار 4.0 (PWA)
       </div>
     </div>
   </div>
@@ -328,16 +353,16 @@
     </div>
   </div>
 
-  <!-- Modal 4: Custom Group Creator -->
+  <!-- Modal 4: Enhanced Group Editor (Create / Modify / Reorder / Batch Target) -->
   <div id="modal-group-editor" class="modal-overlay">
     <div class="modal-content">
       <div class="modal-header">
-        <div class="modal-title">إنشاء مجموعة أذكار مخصصة</div>
+        <div id="group-editor-modal-title" class="modal-title">إنشاء مجموعة أذكار مخصصة</div>
         <button id="btn-close-group-editor" class="modal-close">&times;</button>
       </div>
 
       <div class="form-group">
-        <label class="form-label">اسم المجموعة المخصصة:</label>
+        <label class="form-label">اسم المجموعة:</label>
         <input type="text" id="custom-group-name" class="form-input" placeholder="مثال: وردي بعد الفجر">
       </div>
 
@@ -346,14 +371,23 @@
         <input type="text" id="custom-group-icon" class="form-input" placeholder="📿 / 🌿 / ⭐️" value="📿">
       </div>
 
-      <div class="form-group">
-        <label class="form-label">اختر الأذكار وحدد الأهداف لهذه المجموعة:</label>
-        <div id="group-athkar-select-list" style="max-height: 250px; overflow-y: auto; background: rgba(0,0,0,0.2); padding: 10px; border-radius: 8px;">
-          <!-- Loaded dynamically -->
+      <!-- Batch Target Adjustment Bar -->
+      <div class="batch-target-box">
+        <label class="form-label" style="margin:0; font-size:0.8rem; color:var(--gold-main);">🎯 تطبيق هدف موحّد للكل:</label>
+        <div style="display:flex; gap:8px; align-items:center; margin-top:6px;">
+          <input type="number" id="batch-target-val" class="form-input" value="100" min="1" max="9999" style="width:80px; text-align:center;">
+          <button type="button" id="btn-apply-batch-target" class="sm-btn sm-btn-gold">تطبيق على جميع أذكار المجموعة</button>
         </div>
       </div>
 
-      <button id="btn-save-group-modal" class="primary-btn" style="width:100%; justify-content:center; margin-top:12px;">
+      <div class="form-group" style="margin-top:16px;">
+        <label class="form-label">اختر الأذكار ورتبها وحدد أهدافها:</label>
+        <div id="group-athkar-select-list" style="max-height: 280px; overflow-y: auto; background: rgba(0,0,0,0.25); padding: 10px; border-radius: 12px;">
+          <!-- Loaded dynamically with Reorder buttons (Up/Down) -->
+        </div>
+      </div>
+
+      <button id="btn-save-group-modal" class="primary-btn" style="width:100%; justify-content:center; margin-top:14px;">
         حفظ المجموعة
       </button>
     </div>
