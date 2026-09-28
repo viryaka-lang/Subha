@@ -1,119 +1,132 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" data-theme="emerald">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>السبحة الإلكترونية الحديثة - أذكار وتسابيح</title>
-  
-  <!-- PWA Meta Tags -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>السبحة الرقمية - أذكار وتسابيح</title>
+  <meta name="description" content="سبحة إلكترونية حديثة تعمل بدون إنترنت: اهتزاز وصوت مع كل تسبيحة، أذكار الصباح والمساء ودبر الصلاة، مجموعات أذكار مخصصة، وإحصائيات يومية.">
+
+  <!-- PWA -->
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#064e3b">
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="السبحة">
-  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 
-  <!-- SEO & Description -->
-  <meta name="description" content="تطبيق السبحة الإلكترونية الأكثر تطوراً للأندرويد والأجهزة الذكية، اهتزاز مع كل تسبيحة، تنبيهات الأهداف، ومجموعات أذكار مخصصة وعادية.">
+  <!-- Apply the saved theme before first paint to avoid a flash of the default theme -->
+  <script>
+    try {
+      var savedTheme = localStorage.getItem('subha_theme');
+      if (savedTheme) document.documentElement.setAttribute('data-theme', savedTheme);
+    } catch (e) { /* storage unavailable */ }
+  </script>
 
-  <!-- Stylesheet -->
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Tajawal:wght@400;500;700;800;900&display=swap">
+
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 
   <div id="app">
-    <!-- Application Header -->
+    <!-- Header -->
     <header class="app-header">
       <div class="brand-info">
-        <div class="brand-icon">📿</div>
-        <div class="brand-title">السبحة الرقمية</div>
+        <div class="brand-icon" aria-hidden="true">📿</div>
+        <h1 class="brand-title">السبحة الرقمية</h1>
       </div>
       <div class="header-actions">
-        <button id="btn-free-mode-quick" class="icon-btn" title="السبحة الحرة (بدون ذكر محدد)" style="width: auto; padding: 0 12px; border-radius: 20px; font-size: 0.85rem; gap: 6px; font-weight: 700; background: rgba(251, 191, 36, 0.2); border-color: var(--gold-main); color: var(--gold-main);">
-          ⚡️ السبحة الحرة
+        <button id="btn-free-mode-quick" class="free-mode-chip" type="button" title="السبحة الحرة (بدون ذكر محدد)">
+          <span aria-hidden="true">⚡️</span> السبحة الحرة
         </button>
-        <button id="btn-open-settings" class="icon-btn" title="الإعدادات">
-          ⚙️
+        <button id="btn-open-settings" class="icon-btn" type="button" aria-label="الإعدادات" title="الإعدادات">
+          <span aria-hidden="true">⚙️</span>
         </button>
       </div>
     </header>
 
-    <!-- Tab 1: Counter / السبحة الرئيسية -->
-    <main id="tab-counter" class="tab-content active">
+    <!-- Tab 1: Counter -->
+    <main id="tab-counter" class="tab-content active" aria-label="السبحة">
       <div class="counter-container">
-        
-        <!-- Active Group Selector Header -->
-        <div id="active-group-bar" class="active-group-bar">
-          <div class="group-info-meta">
-            <span id="active-group-icon" class="group-badge-icon">🕌</span>
-            <div>
-              <div id="active-group-title" class="group-title-name">أذكار دبر الصلاة</div>
-              <div id="active-group-sub" class="group-sub-text">الذكر 1 من 4</div>
-            </div>
+
+        <button id="active-group-bar" class="active-group-bar" type="button" aria-label="تغيير المجموعة">
+          <span class="group-info-meta">
+            <span id="active-group-icon" class="group-badge-icon" aria-hidden="true">🕌</span>
+            <span>
+              <span id="active-group-title" class="group-title-name">أذكار دبر الصلاة</span>
+              <span id="active-group-sub" class="group-sub-text">الذكر 1 من 4</span>
+            </span>
+          </span>
+          <span class="change-link">تغيير ▾</span>
+        </button>
+
+        <!-- Free mode target pills (free mode only) -->
+        <div id="free-mode-target-pills" class="free-target-pills-bar" role="group" aria-label="هدف السبحة الحرة" hidden>
+          <span class="pills-label">الهدف:</span>
+          <button type="button" class="target-pill-btn" data-target="33">33</button>
+          <button type="button" class="target-pill-btn" data-target="100">100</button>
+          <button type="button" class="target-pill-btn" data-target="500">500</button>
+          <button type="button" class="target-pill-btn" data-target="1000">1000</button>
+          <button type="button" class="target-pill-btn" data-target="0">مفتوح ∞</button>
+        </div>
+
+        <!-- Active dhikr -->
+        <section class="dhikr-card" aria-live="polite">
+          <div class="dhikr-card-top">
+            <button id="btn-prev-dhikr" class="dhikr-nav-btn" type="button" aria-label="الذكر السابق" title="الذكر السابق">›</button>
+            <span id="dhikr-category-tag" class="dhikr-category-tag">تسبيح</span>
+            <button id="btn-next-dhikr-inline" class="dhikr-nav-btn" type="button" aria-label="الذكر التالي" title="الذكر التالي">‹</button>
           </div>
-          <span style="color: var(--gold-main); font-size: 0.9rem;">تغيير ▾</span>
-        </div>
-
-        <!-- Free Mode Target Switcher Pills (Visible only in Free Mode) -->
-        <div id="free-mode-target-pills" class="free-target-pills-bar" style="display:none;">
-          <span style="font-size:0.8rem; color:var(--text-muted); font-weight:700;">الهدف:</span>
-          <button class="target-pill-btn active" data-target="33">33</button>
-          <button class="target-pill-btn" data-target="100">100</button>
-          <button class="target-pill-btn" data-target="500">500</button>
-          <button class="target-pill-btn" data-target="1000">1000</button>
-          <button class="target-pill-btn" data-target="0">مفتوح ∞</button>
-        </div>
-
-        <!-- Active Dhikr Display Card -->
-        <div class="dhikr-card">
-          <span id="dhikr-category-tag" class="dhikr-category-tag">تسبيح</span>
           <div id="dhikr-text-display" class="dhikr-text-display">سُبْحَانَ اللَّهِ</div>
-          <div id="dhikr-virtue-hint" class="dhikr-virtue-hint">تُغرس لك بها شجرة في الجنة، وهي أحب الكلام إلى الله.</div>
-        </div>
+          <div id="dhikr-virtue-hint" class="dhikr-virtue-hint"></div>
+        </section>
 
-        <!-- Main Counter Ring Area -->
-        <div id="counter-ring-wrapper" class="counter-ring-wrapper">
-          <svg class="ring-svg" viewBox="0 0 240 240">
+        <!-- Counter ring -->
+        <div id="counter-ring-wrapper" class="counter-ring-wrapper" role="button" tabindex="0" aria-label="اضغط للتسبيح" aria-describedby="counter-target-label">
+          <svg class="ring-svg" viewBox="0 0 240 240" aria-hidden="true">
             <defs>
-              <linearGradient id="goldGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#fef08a" />
-                <stop offset="50%" stop-color="#fbbf24" />
-                <stop offset="100%" stop-color="#d97706" />
+              <linearGradient id="ringGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" class="ring-stop-1" />
+                <stop offset="50%" class="ring-stop-2" />
+                <stop offset="100%" class="ring-stop-3" />
               </linearGradient>
             </defs>
-            <!-- Background circle -->
             <circle class="ring-bg" cx="120" cy="120" r="110" />
-            <!-- Animated Progress Circle -->
             <circle id="ring-progress" class="ring-progress" cx="120" cy="120" r="110" />
           </svg>
-
-          <!-- Core Counter Center Button -->
           <div class="counter-core">
-            <div id="counter-number" class="counter-number">0</div>
+            <div id="counter-number" class="counter-number" aria-live="polite" aria-atomic="true">0</div>
             <div id="counter-target-label" class="counter-target-label">الهدف: 33</div>
           </div>
         </div>
 
-        <div class="tap-anywhere-hint">
-          <span>👆</span> اضغط في أي مكان على الحلقة للتسبيح
-        </div>
+        <p class="tap-anywhere-hint"><span aria-hidden="true">👆</span> اضغط على الحلقة للتسبيح</p>
 
-        <!-- Counter Controls Toolbar -->
-        <div class="counter-toolbar">
-          <button id="btn-toggle-vib" class="tool-btn active" title="الاهتزاز مع كل تسبيحة">
-            <div class="btn-icon">📳</div>
+        <!-- Toolbar -->
+        <div class="counter-toolbar" role="toolbar" aria-label="أدوات العداد">
+          <button id="btn-undo" class="tool-btn" type="button" title="التراجع عن آخر تسبيحة">
+            <span class="btn-icon" aria-hidden="true">↩️</span>
+            <span>تراجع</span>
+          </button>
+          <button id="btn-toggle-vib" class="tool-btn" type="button" aria-pressed="true" title="الاهتزاز مع كل تسبيحة">
+            <span class="btn-icon" aria-hidden="true">📳</span>
             <span>الاهتزاز</span>
           </button>
-          <button id="btn-toggle-snd" class="tool-btn active" title="الصوت مع كل تسبيحة">
-            <div class="btn-icon">🔊</div>
+          <button id="btn-toggle-snd" class="tool-btn" type="button" aria-pressed="true" title="الصوت مع كل تسبيحة">
+            <span class="btn-icon" aria-hidden="true">🔊</span>
             <span>الصوت</span>
           </button>
-          <button id="btn-toggle-auto" class="tool-btn active" title="الانتقال التلقائي للذكر التالي">
-            <div class="btn-icon">🔄</div>
+          <button id="btn-toggle-auto" class="tool-btn" type="button" aria-pressed="true" title="الانتقال التلقائي للذكر التالي">
+            <span class="btn-icon" aria-hidden="true">🔄</span>
             <span>التلقائي</span>
           </button>
-          <button id="btn-reset-counter" class="tool-btn" title="إعادة ضبط العداد">
-            <div class="btn-icon">🗑️</div>
+          <button id="btn-reset-counter" class="tool-btn" type="button" title="إعادة ضبط العداد">
+            <span class="btn-icon" aria-hidden="true">🗑️</span>
             <span>تصفير</span>
           </button>
         </div>
@@ -121,63 +134,54 @@
       </div>
     </main>
 
-    <!-- Tab 2: Groups / المجموعات -->
-    <section id="tab-groups" class="tab-content">
-      <!-- Free Mode Banner Button -->
-      <div id="btn-launch-free-mode" class="group-card-item" style="background: linear-gradient(135deg, rgba(251, 191, 36, 0.25) 0%, rgba(6, 78, 59, 0.7) 100%); border: 1.5px solid var(--gold-main); margin-bottom: 16px;">
-        <div class="group-item-left">
-          <div class="group-avatar" style="background: var(--gold-gradient); color: #022c22;">⚡️</div>
-          <div>
-            <div class="group-details-title" style="color: var(--gold-main);">السبحة الحرة (Free Mode)</div>
-            <div class="group-details-desc">تسبيح مفتوح أو بهدف محدد بدون التقيد بنص معين</div>
-          </div>
-        </div>
-        <div class="group-count-pill" style="background: var(--gold-main); color: #022c22;">بدء الآن ➔</div>
-      </div>
+    <!-- Tab 2: Groups -->
+    <section id="tab-groups" class="tab-content" aria-label="المجموعات">
+      <button id="btn-launch-free-mode" class="group-card-item free-mode-card" type="button">
+        <span class="group-item-left">
+          <span class="group-avatar" aria-hidden="true">⚡️</span>
+          <span>
+            <span class="group-details-title">السبحة الحرة</span>
+            <span class="group-details-desc">تسبيح مفتوح أو بهدف محدد دون التقيّد بنص معين</span>
+          </span>
+        </span>
+        <span class="group-count-pill">ابدأ الآن ←</span>
+      </button>
 
       <div class="section-header">
-        <div class="section-title">المجموعات الجاهزة</div>
+        <h2 class="section-title">المجموعات الجاهزة</h2>
       </div>
-      
-      <div id="preset-groups-list" class="groups-grid">
-        <!-- Loaded via JS -->
-      </div>
+      <div id="preset-groups-list" class="groups-grid"></div>
 
-      <div class="section-header" style="margin-top: 24px;">
-        <div class="section-title">مجموعاتك المخصصة</div>
-        <button id="btn-create-group" class="primary-btn">
-          <span>+</span> إنشاء مجموعة
+      <div class="section-header section-header--spaced">
+        <h2 class="section-title">مجموعاتك المخصصة</h2>
+        <button id="btn-create-group" class="primary-btn" type="button">
+          <span aria-hidden="true">+</span> إنشاء مجموعة
         </button>
       </div>
-
-      <div id="custom-groups-list" class="groups-grid">
-        <!-- Loaded via JS -->
-      </div>
+      <div id="custom-groups-list" class="groups-grid"></div>
     </section>
 
-    <!-- Tab 3: Library / المكتبة الشاملة -->
-    <section id="tab-library" class="tab-content">
+    <!-- Tab 3: Library -->
+    <section id="tab-library" class="tab-content" aria-label="المكتبة">
       <div class="section-header">
-        <div class="section-title">مكتبة الأذكار الموثوقة</div>
-        <button id="btn-open-add-dhikr-modal" class="primary-btn">
-          <span>+</span> إضافة ذكر للمكتبة
+        <h2 class="section-title">مكتبة الأذكار</h2>
+        <button id="btn-open-add-dhikr-modal" class="primary-btn" type="button">
+          <span aria-hidden="true">+</span> إضافة ذكر
         </button>
       </div>
 
       <div class="search-box">
-        <input type="text" id="library-search-input" class="search-input" placeholder="ابحث عن ذكر، فضل، أو تصنيف...">
-        <span class="search-icon-symbol">🔍</span>
+        <input type="search" id="library-search-input" class="search-input" placeholder="ابحث عن ذكر، فضل، أو تصنيف..." aria-label="البحث في المكتبة" autocomplete="off">
+        <span class="search-icon-symbol" aria-hidden="true">🔍</span>
       </div>
 
-      <div id="library-list" class="library-list">
-        <!-- Loaded via JS -->
-      </div>
+      <div id="library-list" class="library-list"></div>
     </section>
 
-    <!-- Tab 4: Statistics & Tracker / الإحصائيات -->
-    <section id="tab-stats" class="tab-content">
+    <!-- Tab 4: Statistics -->
+    <section id="tab-stats" class="tab-content" aria-label="الإحصائيات">
       <div class="section-header">
-        <div class="section-title">إحصائيات التسبيح والورد</div>
+        <h2 class="section-title">إحصائيات التسبيح والورد</h2>
       </div>
 
       <div class="stats-grid">
@@ -189,223 +193,241 @@
           <div class="stat-lbl">المجموع الكلي</div>
           <div id="stat-total" class="stat-val">0</div>
         </div>
-        <div class="stat-box" style="grid-column: span 2;">
-          <div class="stat-lbl">أيام المواظبة المتتالية (Streak) 🔥</div>
-          <div id="stat-streak" class="stat-val">1</div>
+        <div class="stat-box">
+          <div class="stat-lbl">أيام المواظبة المتتالية 🔥</div>
+          <div id="stat-streak" class="stat-val">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-lbl">أطول مواظبة 🏆</div>
+          <div id="stat-best-streak" class="stat-val">0</div>
         </div>
       </div>
 
-      <!-- PWA Android Banner -->
-      <div id="pwa-install-banner" class="pwa-banner">
+      <div class="chart-card">
+        <div class="chart-title">آخر 7 أيام</div>
+        <div id="week-chart" class="week-chart" role="img" aria-label="رسم بياني لتسبيحات آخر سبعة أيام"></div>
+      </div>
+
+      <div id="pwa-install-banner" class="pwa-banner" hidden>
         <div class="pwa-info">
-          <h4>📱 تثبيت السبحة على هاتفك للأندرويد</h4>
-          <p>احصل على تجربة تطبيق كامل بدون شريط المتصفح ويعمل بدون إنترنت.</p>
+          <h3>📱 ثبّت السبحة على هاتفك</h3>
+          <p>تجربة تطبيق كامل بدون شريط المتصفح، وتعمل بدون إنترنت.</p>
         </div>
-        <button id="btn-banner-install" class="primary-btn" style="white-space: nowrap;">تثبيت الآن</button>
+        <button id="btn-banner-install" class="primary-btn nowrap" type="button">تثبيت الآن</button>
       </div>
     </section>
 
-    <!-- Navigation Bar -->
-    <nav class="bottom-nav">
-      <button class="nav-item active" data-tab="tab-counter">
-        <span class="nav-icon">📿</span>
+    <!-- Bottom navigation -->
+    <nav class="bottom-nav" aria-label="التنقل الرئيسي">
+      <button class="nav-item active" type="button" data-tab="tab-counter" aria-current="page">
+        <span class="nav-icon" aria-hidden="true">📿</span>
         <span>السبحة</span>
       </button>
-      <button class="nav-item" data-tab="tab-groups">
-        <span class="nav-icon">📚</span>
+      <button class="nav-item" type="button" data-tab="tab-groups">
+        <span class="nav-icon" aria-hidden="true">📚</span>
         <span>المجموعات</span>
       </button>
-      <button class="nav-item" data-tab="tab-library">
-        <span class="nav-icon">🔍</span>
+      <button class="nav-item" type="button" data-tab="tab-library">
+        <span class="nav-icon" aria-hidden="true">🔍</span>
         <span>المكتبة</span>
       </button>
-      <button class="nav-item" data-tab="tab-stats">
-        <span class="nav-icon">📊</span>
+      <button class="nav-item" type="button" data-tab="tab-stats">
+        <span class="nav-icon" aria-hidden="true">📊</span>
         <span>الإحصائيات</span>
       </button>
     </nav>
   </div>
 
-  <!-- Modal 1: Settings -->
-  <div id="modal-settings" class="modal-overlay">
+  <!-- Modal: Settings -->
+  <div id="modal-settings" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="settings-title">
     <div class="modal-content">
       <div class="modal-header">
-        <div class="modal-title">إعدادات التطبيق والتخصيص</div>
-        <button id="btn-close-settings" class="modal-close">&times;</button>
+        <h2 id="settings-title" class="modal-title">الإعدادات والتخصيص</h2>
+        <button class="modal-close" type="button" data-close-modal aria-label="إغلاق">&times;</button>
       </div>
 
-      <!-- Theme Switcher -->
       <div class="form-group">
-        <label class="form-label">المظهر ونسق الألوان (Themes):</label>
-        <div class="theme-options-grid">
-          <button class="theme-pill-btn active" data-theme="emerald" style="background: linear-gradient(135deg, #064e3b, #d97706);" title="زمردي وذهبي">زمردي</button>
-          <button class="theme-pill-btn" data-theme="midnight" style="background: linear-gradient(135deg, #23114d, #f472b6);" title="مخملي ليلي">ليلي</button>
-          <button class="theme-pill-btn" data-theme="sapphire" style="background: linear-gradient(135deg, #0a2540, #38bdf8);" title="ياقوتي ملكي">ياقوتي</button>
-          <button class="theme-pill-btn" data-theme="amber" style="background: linear-gradient(135deg, #3b1c08, #f59e0b);" title="غروب الصحراء">صحراء</button>
-          <button class="theme-pill-btn" data-theme="light" style="background: linear-gradient(135deg, #ffffff, #059669); color:#000;" title="فاتح أنيق">فاتح</button>
+        <span class="form-label">المظهر ونسق الألوان:</span>
+        <div class="theme-options-grid" role="group" aria-label="المظهر">
+          <button type="button" class="theme-pill-btn" data-theme="emerald" title="زمردي وذهبي">زمردي</button>
+          <button type="button" class="theme-pill-btn" data-theme="midnight" title="مخملي ليلي">ليلي</button>
+          <button type="button" class="theme-pill-btn" data-theme="sapphire" title="ياقوتي ملكي">ياقوتي</button>
+          <button type="button" class="theme-pill-btn" data-theme="amber" title="غروب الصحراء">صحراء</button>
+          <button type="button" class="theme-pill-btn" data-theme="light" title="فاتح أنيق">فاتح</button>
         </div>
       </div>
 
-      <!-- Vibration Option & Intensity -->
-      <div class="form-group" style="display:flex; align-items:center; justify-content:space-between; margin-top:16px;">
-        <label for="setting-vib-check" class="form-label" style="margin:0;">تفعيل الاهتزاز (Vibration)</label>
-        <input type="checkbox" id="setting-vib-check" style="width:20px; height:20px; accent-color: var(--gold-main)">
+      <div class="form-group">
+        <label for="setting-numerals" class="form-label">شكل الأرقام:</label>
+        <select id="setting-numerals" class="form-select">
+          <option value="latn">أرقام عربية (1 2 3)</option>
+          <option value="arab">أرقام مشرقية (١ ٢ ٣)</option>
+        </select>
       </div>
 
+      <div class="settings-divider"></div>
+
+      <label class="switch-row" for="setting-vib-check">
+        <span>الاهتزاز مع كل تسبيحة</span>
+        <input type="checkbox" id="setting-vib-check" class="switch-input">
+      </label>
       <div class="form-group">
-        <label for="setting-vib-intensity" class="form-label">شدة الاهتزاز مع كل خطوة:</label>
+        <label for="setting-vib-intensity" class="form-label">شدة الاهتزاز:</label>
         <select id="setting-vib-intensity" class="form-select">
-          <option value="light">خفيف (20ms)</option>
-          <option value="medium" selected>متوسط (40ms)</option>
-          <option value="strong">قوي (70ms)</option>
-          <option value="double">نبض مضاعف (Double Pulse)</option>
+          <option value="light">خفيف</option>
+          <option value="medium">متوسط</option>
+          <option value="strong">قوي</option>
+          <option value="double">نبضة مزدوجة</option>
         </select>
       </div>
 
-      <!-- Sound Option & Step Preset -->
-      <div class="form-group" style="display:flex; align-items:center; justify-content:space-between; margin-top:16px;">
-        <label for="setting-snd-check" class="form-label" style="margin:0;">تفعيل الصوت (Sound)</label>
-        <input type="checkbox" id="setting-snd-check" style="width:20px; height:20px; accent-color: var(--gold-main)">
-      </div>
-
+      <label class="switch-row" for="setting-snd-check">
+        <span>الصوت مع كل تسبيحة</span>
+        <input type="checkbox" id="setting-snd-check" class="switch-input">
+      </label>
       <div class="form-group">
-        <label for="setting-sound-preset" class="form-label">صوت النقرة مع كل تسبيحة:</label>
+        <label for="setting-sound-preset" class="form-label">صوت النقرة:</label>
         <select id="setting-sound-preset" class="form-select">
-          <option value="wood" selected>نقرة خشب كلاسيكية (Classic Wood)</option>
-          <option value="crystal">نقرة بلورية ناعمة (Soft Crystal)</option>
-          <option value="metal">خرز معدني (Metallic Bead)</option>
-          <option value="beep">بيپ رقمي (Digital Beep)</option>
+          <option value="wood">نقرة خشب كلاسيكية</option>
+          <option value="crystal">نقرة بلورية ناعمة</option>
+          <option value="metal">خرز معدني</option>
+          <option value="beep">صافرة رقمية</option>
         </select>
       </div>
-
-      <!-- Completion Sound Preset Selector -->
       <div class="form-group">
-        <label for="setting-completion-preset" class="form-label">نغمة التنبيه عند إتمام الذكر (Completion Sound):</label>
+        <label for="setting-completion-preset" class="form-label">نغمة إتمام الذكر:</label>
         <select id="setting-completion-preset" class="form-select">
-          <option value="bell" selected>🔔 جرس ذهبي كلاسيكي (Golden Bell)</option>
-          <option value="fanfare">🎉 نغمة إنجاز مبارك (Grand Fanfare)</option>
-          <option value="harp">✨ هارب وقيثارة ناعمة (Gentle Harp)</option>
-          <option value="bowl">🧘 وعاء الطمأنينة والخشوع (Deep Zen Bowl)</option>
-          <option value="knock">🪵 تكتكة مزدوجة دافئة (Double Knock)</option>
+          <option value="bell">🔔 جرس ذهبي</option>
+          <option value="fanfare">🎉 نغمة إنجاز</option>
+          <option value="harp">✨ قيثارة ناعمة</option>
+          <option value="bowl">🧘 وعاء الطمأنينة</option>
+          <option value="knock">🪵 طرقة مزدوجة</option>
           <option value="silent">🔇 صامت (اهتزاز وتنبيه بصري فقط)</option>
         </select>
       </div>
 
-      <!-- Auto advance option -->
-      <div class="form-group" style="display:flex; align-items:center; justify-content:space-between; margin-top:16px;">
-        <label for="setting-auto-check" class="form-label" style="margin:0;">الانتقال التلقائي للذكر التالي</label>
-        <input type="checkbox" id="setting-auto-check" style="width:20px; height:20px; accent-color: var(--gold-main)">
+      <div class="settings-divider"></div>
+
+      <label class="switch-row" for="setting-auto-check">
+        <span>الانتقال التلقائي للذكر التالي</span>
+        <input type="checkbox" id="setting-auto-check" class="switch-input">
+      </label>
+      <label class="switch-row" for="setting-wakelock-check">
+        <span>إبقاء الشاشة مضاءة أثناء التسبيح</span>
+        <input type="checkbox" id="setting-wakelock-check" class="switch-input">
+      </label>
+
+      <div class="settings-divider"></div>
+
+      <div class="form-group">
+        <span class="form-label">النسخ الاحتياطي:</span>
+        <div class="button-row">
+          <button id="btn-export-data" class="sm-btn" type="button">⬇️ تصدير البيانات</button>
+          <button id="btn-import-data" class="sm-btn" type="button">⬆️ استيراد</button>
+          <button id="btn-reset-stats" class="sm-btn sm-btn-danger" type="button">مسح الإحصائيات</button>
+        </div>
+        <input type="file" id="import-file-input" accept="application/json,.json" hidden>
       </div>
 
-      <div style="margin-top:24px; text-align:center; font-size:0.8rem; color:var(--text-muted);">
-        السبحة الرقمية الحديثة - الإصدار 4.0 (PWA)
-      </div>
+      <div class="app-version">السبحة الرقمية - الإصدار 5.0</div>
     </div>
   </div>
 
-  <!-- Modal 2: Target Celebration -->
-  <div id="modal-celebration" class="modal-overlay">
-    <div class="modal-content" style="text-align:center;">
+  <!-- Modal: Target celebration -->
+  <div id="modal-celebration" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="celebration-title">
+    <div class="modal-content modal-content--center">
       <div class="celebration-box">
-        <div class="celebration-icon">✨</div>
-        <h3 id="celebration-title" style="color:var(--gold-main); font-size:1.4rem; margin-bottom:8px;">أتممت الهدف بحمد الله</h3>
-        <p id="celebration-sub" style="color:var(--text-muted); font-size:0.9rem; margin-bottom:20px;">تقبل الله طاعتك وجعلها في ميزان حسناتك</p>
-
-        <div style="display:flex; gap:10px; justify-content:center;">
-          <button id="btn-next-dhikr" class="primary-btn">الانتقال للذكر التالي ➔</button>
-          <button id="btn-close-celebration" class="sm-btn" style="padding:10px 16px;">إغلاق</button>
+        <div class="celebration-icon" aria-hidden="true">✨</div>
+        <h2 id="celebration-title" class="celebration-title">أتممت الهدف بحمد الله</h2>
+        <p id="celebration-sub" class="celebration-sub">تقبل الله طاعتك وجعلها في ميزان حسناتك</p>
+        <div class="button-row button-row--center">
+          <button id="btn-celebration-primary" class="primary-btn" type="button">الذكر التالي ←</button>
+          <button class="sm-btn sm-btn-lg" type="button" data-close-modal>إغلاق</button>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Modal 3: Add New Dhikr To Library -->
-  <div id="modal-add-library-dhikr" class="modal-overlay">
-    <div class="modal-content">
+  <!-- Modal: Add dhikr to library -->
+  <div id="modal-add-library-dhikr" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="add-dhikr-title">
+    <form id="form-add-dhikr" class="modal-content" novalidate>
       <div class="modal-header">
-        <div class="modal-title">إضافة ذكر جديد للمكتبة</div>
-        <button id="btn-close-add-dhikr" class="modal-close">&times;</button>
+        <h2 id="add-dhikr-title" class="modal-title">إضافة ذكر جديد للمكتبة</h2>
+        <button class="modal-close" type="button" data-close-modal aria-label="إغلاق">&times;</button>
       </div>
 
       <div class="form-group">
-        <label class="form-label">نص الذكر (بالعربية):</label>
-        <input type="text" id="add-dhikr-text" class="form-input" placeholder="مثال: اللهم إني أسألك الفردوس الأعلى">
+        <label for="add-dhikr-text" class="form-label">نص الذكر:</label>
+        <textarea id="add-dhikr-text" class="form-input" rows="2" maxlength="600" placeholder="مثال: اللهم إني أسألك الفردوس الأعلى" required></textarea>
       </div>
-
       <div class="form-group">
-        <label class="form-label">التصنيف:</label>
-        <input type="text" id="add-dhikr-category" class="form-input" placeholder="تسبيح / استغفار / دعاء / تحصين" value="دعاء">
+        <label for="add-dhikr-category" class="form-label">التصنيف:</label>
+        <input type="text" id="add-dhikr-category" class="form-input" maxlength="40" list="category-suggestions" placeholder="تسبيح / استغفار / دعاء / تحصين" value="دعاء">
+        <datalist id="category-suggestions"></datalist>
       </div>
-
       <div class="form-group">
-        <label class="form-label">فضل الذكر (اختياري):</label>
-        <input type="text" id="add-dhikr-virtue" class="form-input" placeholder="ذكر الفضل أو الأثر المبارك للذكر">
+        <label for="add-dhikr-virtue" class="form-label">فضل الذكر (اختياري):</label>
+        <input type="text" id="add-dhikr-virtue" class="form-input" maxlength="300" placeholder="الفضل أو الأثر الوارد في الذكر">
       </div>
-
       <div class="form-group">
-        <label class="form-label">الهدف الافتراضي:</label>
-        <input type="number" id="add-dhikr-target" class="form-input" value="33" min="1" max="9999">
+        <label for="add-dhikr-target" class="form-label">الهدف الافتراضي:</label>
+        <input type="number" id="add-dhikr-target" class="form-input" value="33" min="1" max="99999" inputmode="numeric">
       </div>
 
-      <button id="btn-save-new-library-dhikr" class="primary-btn" style="width:100%; justify-content:center; margin-top:12px;">
-        حفظ وإضافة للمكتبة
-      </button>
-    </div>
+      <button class="primary-btn primary-btn--block" type="submit">حفظ وإضافة للمكتبة</button>
+    </form>
   </div>
 
-  <!-- Modal 4: Enhanced Group Editor (Create / Modify / Reorder / Batch Target) -->
-  <div id="modal-group-editor" class="modal-overlay">
-    <div class="modal-content">
+  <!-- Modal: Group editor -->
+  <div id="modal-group-editor" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="group-editor-modal-title">
+    <form id="form-group-editor" class="modal-content" novalidate>
       <div class="modal-header">
-        <div id="group-editor-modal-title" class="modal-title">إنشاء مجموعة أذكار مخصصة</div>
-        <button id="btn-close-group-editor" class="modal-close">&times;</button>
+        <h2 id="group-editor-modal-title" class="modal-title">إنشاء مجموعة أذكار مخصصة</h2>
+        <button class="modal-close" type="button" data-close-modal aria-label="إغلاق">&times;</button>
       </div>
 
-      <div class="form-group">
-        <label class="form-label">اسم المجموعة:</label>
-        <input type="text" id="custom-group-name" class="form-input" placeholder="مثال: وردي بعد الفجر">
+      <div class="form-row">
+        <div class="form-group form-group--grow">
+          <label for="custom-group-name" class="form-label">اسم المجموعة:</label>
+          <input type="text" id="custom-group-name" class="form-input" maxlength="60" placeholder="مثال: وردي بعد الفجر" required>
+        </div>
+        <div class="form-group form-group--icon">
+          <label for="custom-group-icon" class="form-label">الأيقونة:</label>
+          <input type="text" id="custom-group-icon" class="form-input text-center" maxlength="8" value="📿">
+        </div>
       </div>
 
-      <div class="form-group">
-        <label class="form-label">أيقونة المجموعة (رمز تعبيري):</label>
-        <input type="text" id="custom-group-icon" class="form-input" placeholder="📿 / 🌿 / ⭐️" value="📿">
-      </div>
-
-      <!-- Batch Target Adjustment Bar -->
       <div class="batch-target-box">
-        <label class="form-label" style="margin:0; font-size:0.8rem; color:var(--gold-main);">🎯 تطبيق هدف موحّد للكل:</label>
-        <div style="display:flex; gap:8px; align-items:center; margin-top:6px;">
-          <input type="number" id="batch-target-val" class="form-input" value="100" min="1" max="9999" style="width:80px; text-align:center;">
-          <button type="button" id="btn-apply-batch-target" class="sm-btn sm-btn-gold">تطبيق على جميع أذكار المجموعة</button>
+        <label for="batch-target-val" class="form-label">🎯 تطبيق هدف موحّد على كل الأذكار المختارة:</label>
+        <div class="batch-target-row">
+          <input type="number" id="batch-target-val" class="form-input target-input-lg" value="100" min="1" max="99999" inputmode="numeric">
+          <button type="button" id="btn-apply-batch-target" class="sm-btn sm-btn-gold">تطبيق</button>
         </div>
       </div>
 
-      <div class="form-group" style="margin-top:16px;">
-        <label class="form-label">اختر الأذكار ورتبها وحدد أهدافها:</label>
-        <div id="group-athkar-select-list" style="max-height: 280px; overflow-y: auto; background: rgba(0,0,0,0.25); padding: 10px; border-radius: 12px;">
-          <!-- Loaded dynamically with Reorder buttons (Up/Down) -->
-        </div>
+      <div class="form-group">
+        <span class="form-label">الأذكار المختارة بالترتيب (<span id="editor-selected-count">0</span>):</span>
+        <div id="group-selected-list" class="editor-list"></div>
       </div>
 
-      <button id="btn-save-group-modal" class="primary-btn" style="width:100%; justify-content:center; margin-top:14px;">
-        حفظ المجموعة
-      </button>
-    </div>
+      <div class="form-group">
+        <label for="editor-library-filter" class="form-label">أضف من المكتبة:</label>
+        <input type="search" id="editor-library-filter" class="form-input" placeholder="تصفية..." autocomplete="off">
+        <div id="group-available-list" class="editor-list editor-list--available"></div>
+      </div>
+
+      <button class="primary-btn primary-btn--block" type="submit">حفظ المجموعة</button>
+    </form>
   </div>
 
-  <!-- Scripts -->
+  <!-- Toast -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <noscript>
+    <p class="noscript">يحتاج هذا التطبيق إلى تفعيل JavaScript.</p>
+  </noscript>
+
   <script src="js/athkarData.js"></script>
   <script src="js/app.js"></script>
-
-  <!-- Service Worker Registration -->
-  <script>
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js')
-          .then(reg => console.log('SW registered successfully:', reg.scope))
-          .catch(err => console.warn('SW registration failed:', err));
-      });
-    }
-  </script>
 </body>
 </html>

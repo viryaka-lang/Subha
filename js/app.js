@@ -1,1176 +1,1659 @@
 /**
  * السبحة الرقمية الحديثة - Subhah PWA Logic
- * Free Mode, Advanced Group Editor (Copy, Edit, Reorder, Batch Target Adjustment)
+ * Counter, groups (preset / custom / free mode / single library dhikr),
+ * group editor, library, statistics, settings, backup and PWA glue.
  */
+(() => {
+  'use strict';
 
-document.addEventListener('DOMContentLoaded', () => {
   // ==========================================
-  // STATE MANAGEMENT
+  // CONSTANTS
   // ==========================================
+  const FREE_MODE_ID = 'preset_free_mode';
+  const LIB_PREFIX = 'lib:';
+  const DEFAULT_GROUP_ID = 'preset_post_prayer';
+  const RING_CIRCUMFERENCE = 2 * Math.PI * 110;
+  const AUTO_ADVANCE_DELAY_MS = 600;
+  const MODAL_CLICK_GUARD_MS = 450;
+  const MAX_TARGET = 99999;
+  const HISTORY_DAYS_KEPT = 400;
+  const SCHEMA_VERSION = 2;
+  const DEFAULT_VIRTUE = 'لا يزال لسانك رطباً من ذكر الله.';
+
+  const THEMES = ['emerald', 'midnight', 'sapphire', 'amber', 'light'];
+  const THEME_COLORS = {
+    emerald: '#064e3b',
+    midnight: '#23114d',
+    sapphire: '#0a2540',
+    amber: '#3b1c08',
+    light: '#ecfdf5'
+  };
+  const VIB_INTENSITIES = ['light', 'medium', 'strong', 'double'];
+  const CLICK_SOUNDS = ['wood', 'crystal', 'metal', 'beep'];
+  const COMPLETION_SOUNDS = ['bell', 'fanfare', 'harp', 'bowl', 'knock', 'silent'];
+  const NUMERALS = ['latn', 'arab'];
+
+  const KEYS = {
+    schema: 'subha_schema',
+    vibration: 'subha_vibration',
+    vibIntensity: 'subha_vib_intensity',
+    sound: 'subha_sound',
+    soundPreset: 'subha_sound_preset',
+    completionPreset: 'subha_completion_preset',
+    autoAdvance: 'subha_auto_advance',
+    keepAwake: 'subha_keep_awake',
+    theme: 'subha_theme',
+    numerals: 'subha_numerals',
+    freeTarget: 'subha_free_target',
+    customLibrary: 'subha_custom_library',
+    customGroups: 'subha_custom_groups',
+    activeGroup: 'subha_active_group',
+    activeIndex: 'subha_active_dhikr_idx',
+    currentCount: 'subha_current_count',
+    history: 'subha_history',
+    totalCount: 'subha_total_count',
+    streak: 'subha_streak',
+    bestStreak: 'subha_best_streak',
+    lastCountDate: 'subha_last_count_date'
+  };
+
+  const FREE_MODE_ITEM = {
+    id: 'free_dhikr',
+    text: 'اذكر الله بما شئت',
+    category: 'سبحة حرة',
+    virtue: 'اذكر الله بما يفتح به عليك من التسابيح والأدعية.'
+  };
+
+  // ==========================================
+  // SMALL UTILITIES
+  // ==========================================
+  const $ = (id) => document.getElementById(id);
+
+  const storage = {
+    get(key, fallback = null) {
+      try {
+        const value = localStorage.getItem(key);
+        return value === null ? fallback : value;
+      } catch (e) {
+        return fallback;
+      }
+    },
+    getJSON(key, fallback) {
+      const raw = this.get(key);
+      if (raw === null) return fallback;
+      try {
+        const value = JSON.parse(raw);
+        return value === null || value === undefined ? fallback : value;
+      } catch (e) {
+        console.warn(`Corrupt value for ${key}, using default`);
+        return fallback;
+      }
+    },
+    getInt(key, fallback) {
+      const n = parseInt(this.get(key), 10);
+      return Number.isFinite(n) ? n : fallback;
+    },
+    getBool(key, fallback) {
+      const value = this.getJSON(key, fallback);
+      return typeof value === 'boolean' ? value : fallback;
+    },
+    set(key, value) {
+      try {
+        localStorage.setItem(key, String(value));
+      } catch (e) {
+        console.warn('Storage write failed', key, e);
+      }
+    },
+    setJSON(key, value) {
+      this.set(key, JSON.stringify(value));
+    },
+    remove(key) {
+      try {
+        localStorage.removeItem(key);
+      } catch (e) { /* ignore */ }
+    }
+  };
+
+  const oneOf = (value, allowed, fallback) => (allowed.includes(value) ? value : fallback);
+
+  function sanitizeTarget(value, fallback = 33) {
+    const n = parseInt(value, 10);
+    if (!Number.isFinite(n) || n < 1) return fallback;
+    return Math.min(n, MAX_TARGET);
+  }
+
+  /** Local calendar date as YYYY-MM-DD (not UTC, so the day flips at local midnight). */
+  function dateKey(date = new Date()) {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
+  function keyToUTC(key) {
+    const [y, m, d] = key.split('-').map(Number);
+    return Date.UTC(y, m - 1, d);
+  }
+
+  /** Whole calendar days from key a to key b. */
+  function daysBetween(a, b) {
+    return Math.round((keyToUTC(b) - keyToUTC(a)) / 86400000);
+  }
+
+  function shiftDateKey(key, days) {
+    const date = new Date(keyToUTC(key) + days * 86400000);
+    return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-${String(date.getUTCDate()).padStart(2, '0')}`;
+  }
+
+  /** Strip harakat/tatweel and unify letter variants so search ignores diacritics. */
+  function normalizeArabic(str) {
+    return String(str || '')
+      .replace(/[ؐ-ًؚ-ٰٟۖ-ۭـ]/g, '')
+      .replace(/[أإآٱ]/g, 'ا')
+      .replace(/ى/g, 'ي')
+      .replace(/ة/g, 'ه')
+      .replace(/ؤ/g, 'و')
+      .replace(/ئ/g, 'ي')
+      .replace(/\s+/g, ' ')
+      .toLowerCase()
+      .trim();
+  }
+
+  function firstGrapheme(str) {
+    const s = String(str || '').trim();
+    if (!s) return '';
+    if (typeof Intl !== 'undefined' && Intl.Segmenter) {
+      const first = new Intl.Segmenter().segment(s)[Symbol.iterator]().next();
+      return first.done ? '' : first.value.segment;
+    }
+    return Array.from(s)[0];
+  }
+
+  function truncate(str, max) {
+    const chars = Array.from(String(str || ''));
+    return chars.length > max ? `${chars.slice(0, max).join('')}…` : chars.join('');
+  }
+
+  function uid(prefix) {
+    return `${prefix}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  }
+
+  /** Tiny DOM builder. Children that are strings become text nodes (never parsed as HTML). */
+  function h(tag, attrs = {}, ...children) {
+    const node = document.createElement(tag);
+    for (const [key, value] of Object.entries(attrs)) {
+      if (value === null || value === undefined || value === false) continue;
+      if (key === 'class') node.className = value;
+      else if (key === 'text') node.textContent = value;
+      else if (key.startsWith('on') && typeof value === 'function') node.addEventListener(key.slice(2), value);
+      else if (key === 'dataset') Object.assign(node.dataset, value);
+      else node.setAttribute(key, value === true ? '' : value);
+    }
+    for (const child of children.flat()) {
+      if (child === null || child === undefined || child === false) continue;
+      node.append(child instanceof Node ? child : document.createTextNode(String(child)));
+    }
+    return node;
+  }
+
+  function setText(node, value) {
+    if (node && node.textContent !== value) node.textContent = value;
+  }
+
+  // ==========================================
+  // DATA MIGRATION (v1 -> v2)
+  // ==========================================
+  function migrateStorage() {
+    if (storage.getInt(KEYS.schema, 1) >= SCHEMA_VERSION) return;
+
+    // v1 tracked the last *app open* date (in UTC) and bumped the streak on open.
+    // v2 tracks per-day history and the last day the user actually counted.
+    const oldDate = storage.get('subha_last_date');
+    const oldToday = storage.getInt('subha_today_count', 0);
+    const oldStreak = storage.getInt(KEYS.streak, 0);
+    const history = storage.getJSON(KEYS.history, {});
+    if (oldDate && /^\d{4}-\d{2}-\d{2}$/.test(oldDate)) {
+      if (oldToday > 0) {
+        history[oldDate] = (history[oldDate] || 0) + oldToday;
+        storage.set(KEYS.lastCountDate, oldDate);
+        storage.set(KEYS.streak, Math.max(1, oldStreak));
+      } else if (oldStreak > 1) {
+        storage.set(KEYS.lastCountDate, shiftDateKey(oldDate, -1));
+        storage.set(KEYS.streak, oldStreak - 1);
+      } else {
+        storage.set(KEYS.streak, 0);
+      }
+      storage.set(KEYS.bestStreak, Math.max(oldStreak, storage.getInt(KEYS.bestStreak, 0)));
+    }
+    storage.setJSON(KEYS.history, history);
+    storage.remove('subha_last_date');
+    storage.remove('subha_today_count');
+
+    // v1's library "start now" button silently added a `temp_…` group every time.
+    const groups = storage.getJSON(KEYS.customGroups, []);
+    let activeId = storage.get(KEYS.activeGroup);
+    const kept = Array.isArray(groups) ? groups.filter((g) => {
+      if (g && typeof g.id === 'string' && g.id.startsWith('temp_')) {
+        if (g.id === activeId && g.items && g.items[0]) activeId = LIB_PREFIX + g.items[0].id;
+        return false;
+      }
+      return true;
+    }) : [];
+
+    // Copies of the old morning/evening presets pointed "سبحان الله وبحمده" at the
+    // two-phrase dhikr; re-point them at the correct single-phrase entry.
+    const singlePhrase = normalizeArabic('سُبْحَانَ اللَّهِ وَبِحَمْدِهِ');
+    kept.forEach((g) => (g.items || []).forEach((item) => {
+      if (item && item.id === 'subhanallah_wabihamdihi' && normalizeArabic(item.text) === singlePhrase) {
+        item.id = 'subhanallah_wabihamdih';
+      }
+    }));
+
+    storage.setJSON(KEYS.customGroups, kept);
+    if (activeId) storage.set(KEYS.activeGroup, activeId);
+    storage.set(KEYS.schema, SCHEMA_VERSION);
+  }
+
+  function sanitizeCustomGroups(groups) {
+    if (!Array.isArray(groups)) return [];
+    return groups
+      .filter((g) => g && typeof g.id === 'string' && Array.isArray(g.items))
+      .map((g) => ({
+        id: g.id,
+        title: String(g.title || 'مجموعة بدون اسم'),
+        icon: String(g.icon || '📿'),
+        isPreset: false,
+        items: g.items
+          .filter((i) => i && typeof i.id === 'string')
+          .map((i) => ({ id: i.id, text: String(i.text || ''), target: sanitizeTarget(i.target) }))
+      }))
+      .filter((g) => g.items.length > 0);
+  }
+
+  function sanitizeCustomLibrary(items) {
+    if (!Array.isArray(items)) return [];
+    return items
+      .filter((i) => i && typeof i.id === 'string' && typeof i.text === 'string' && i.text.trim())
+      .map((i) => ({
+        id: i.id,
+        text: i.text,
+        category: String(i.category || 'أذكار'),
+        virtue: String(i.virtue || ''),
+        defaultTarget: sanitizeTarget(i.defaultTarget),
+        isCustom: true
+      }));
+  }
+
+  // ==========================================
+  // STATE
+  // ==========================================
+  migrateStorage();
+
   const state = {
     // Settings
-    vibrationEnabled: JSON.parse(localStorage.getItem('subha_vibration') ?? 'true'),
-    vibrationIntensity: localStorage.getItem('subha_vib_intensity') || 'medium', // light, medium, strong, double
-    soundEnabled: JSON.parse(localStorage.getItem('subha_sound') ?? 'true'),
-    soundPreset: localStorage.getItem('subha_sound_preset') || 'wood', // wood, crystal, metal, beep
-    completionSoundPreset: localStorage.getItem('subha_completion_preset') || 'bell', // bell, fanfare, harp, bowl, knock, silent
-    autoAdvance: JSON.parse(localStorage.getItem('subha_auto_advance') ?? 'true'),
-    theme: localStorage.getItem('subha_theme') || 'emerald',
+    vibrationEnabled: storage.getBool(KEYS.vibration, true),
+    vibrationIntensity: oneOf(storage.get(KEYS.vibIntensity), VIB_INTENSITIES, 'medium'),
+    soundEnabled: storage.getBool(KEYS.sound, true),
+    soundPreset: oneOf(storage.get(KEYS.soundPreset), CLICK_SOUNDS, 'wood'),
+    completionSoundPreset: oneOf(storage.get(KEYS.completionPreset), COMPLETION_SOUNDS, 'bell'),
+    autoAdvance: storage.getBool(KEYS.autoAdvance, true),
+    keepAwake: storage.getBool(KEYS.keepAwake, false),
+    theme: oneOf(storage.get(KEYS.theme), THEMES, 'emerald'),
+    numerals: oneOf(storage.get(KEYS.numerals), NUMERALS, 'latn'),
+    freeModeTarget: Math.max(0, Math.min(MAX_TARGET, storage.getInt(KEYS.freeTarget, 33))),
 
-    // Free Mode Target
-    freeModeTarget: parseInt(localStorage.getItem('subha_free_target') || '33', 10),
+    // Content
+    userCustomAthkar: sanitizeCustomLibrary(storage.getJSON(KEYS.customLibrary, [])),
+    customGroups: sanitizeCustomGroups(storage.getJSON(KEYS.customGroups, [])),
 
-    // User Custom Athkar in Library
-    userCustomAthkar: JSON.parse(localStorage.getItem('subha_custom_library') || '[]'),
-
-    // Groups & Custom Groups
-    customGroups: JSON.parse(localStorage.getItem('subha_custom_groups') || '[]'),
-    activeGroupId: localStorage.getItem('subha_active_group') || 'preset_post_prayer',
-    activeDhikrIndex: parseInt(localStorage.getItem('subha_active_dhikr_idx') || '0', 10),
-
-    // Active Counter State
-    currentCount: parseInt(localStorage.getItem('subha_current_count') || '0', 10),
-
-    // Group Editor Transient State
-    editingGroupId: null,
-    editingGroupItems: [], // [{ id, text, target, virtue, category }]
+    // Active counter
+    activeGroupId: storage.get(KEYS.activeGroup, DEFAULT_GROUP_ID),
+    activeDhikrIndex: Math.max(0, storage.getInt(KEYS.activeIndex, 0)),
+    currentCount: Math.max(0, storage.getInt(KEYS.currentCount, 0)),
 
     // Stats
-    todayCount: parseInt(localStorage.getItem('subha_today_count') || '0', 10),
-    totalCount: parseInt(localStorage.getItem('subha_total_count') || '0', 10),
-    lastActiveDate: localStorage.getItem('subha_last_date') || new Date().toISOString().slice(0, 10),
-    streakDays: parseInt(localStorage.getItem('subha_streak') || '1', 10),
+    history: storage.getJSON(KEYS.history, {}),
+    totalCount: Math.max(0, storage.getInt(KEYS.totalCount, 0)),
+    streak: Math.max(0, storage.getInt(KEYS.streak, 0)),
+    bestStreak: Math.max(0, storage.getInt(KEYS.bestStreak, 0)),
+    lastCountDate: storage.get(KEYS.lastCountDate),
 
-    // PWA Prompt
+    // Transient
+    activeTab: 'tab-counter',
+    advanceTimer: null,
+    editor: { groupId: null, items: [], filter: '' },
     deferredInstallPrompt: null
   };
 
-  // Free Mode Preset Definition
-  const FREE_MODE_GROUP = {
-    id: "preset_free_mode",
-    title: "السبحة الحرة (Free Mode)",
-    icon: "⚡️",
-    description: "تسبيح حر مطلق دون نَص محدد",
-    isPreset: true,
-    items: [
-      { id: "free_dhikr", text: "تسبيح حر بدون نَص محدد ⚡️", target: state.freeModeTarget, virtue: "اذكر الله بما يفتح به عليك من التسابيح والأدعية.", category: "سبحة حرة" }
-    ]
-  };
+  if (typeof state.history !== 'object' || Array.isArray(state.history)) state.history = {};
+  pruneHistory();
 
-  // Apply Theme on Boot
-  applyTheme(state.theme);
-
-  function applyTheme(themeName) {
-    state.theme = themeName;
-    document.documentElement.setAttribute('data-theme', themeName);
-    localStorage.setItem('subha_theme', themeName);
-
-    document.querySelectorAll('.theme-pill-btn').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.theme === themeName);
-    });
+  // ==========================================
+  // PERSISTENCE
+  // ==========================================
+  function saveSettings() {
+    storage.setJSON(KEYS.vibration, state.vibrationEnabled);
+    storage.set(KEYS.vibIntensity, state.vibrationIntensity);
+    storage.setJSON(KEYS.sound, state.soundEnabled);
+    storage.set(KEYS.soundPreset, state.soundPreset);
+    storage.set(KEYS.completionPreset, state.completionSoundPreset);
+    storage.setJSON(KEYS.autoAdvance, state.autoAdvance);
+    storage.setJSON(KEYS.keepAwake, state.keepAwake);
+    storage.set(KEYS.theme, state.theme);
+    storage.set(KEYS.numerals, state.numerals);
+    storage.set(KEYS.freeTarget, state.freeModeTarget);
   }
 
+  function saveStats() {
+    storage.setJSON(KEYS.history, state.history);
+    storage.set(KEYS.totalCount, state.totalCount);
+    storage.set(KEYS.streak, state.streak);
+    storage.set(KEYS.bestStreak, state.bestStreak);
+    if (state.lastCountDate) storage.set(KEYS.lastCountDate, state.lastCountDate);
+    else storage.remove(KEYS.lastCountDate);
+  }
+
+  function saveActiveState() {
+    storage.set(KEYS.activeGroup, state.activeGroupId);
+    storage.set(KEYS.activeIndex, state.activeDhikrIndex);
+    storage.set(KEYS.currentCount, state.currentCount);
+  }
+
+  const saveCustomGroups = () => storage.setJSON(KEYS.customGroups, state.customGroups);
+  const saveUserCustomAthkar = () => storage.setJSON(
+    KEYS.customLibrary,
+    state.userCustomAthkar.map(({ isCustom, ...rest }) => rest)
+  );
+
+  // ==========================================
+  // NUMBER FORMATTING
+  // ==========================================
+  let plainFormatter;
+  let groupedFormatter;
+
+  function updateFormatters() {
+    const locale = state.numerals === 'arab' ? 'ar-EG-u-nu-arab' : 'en-US';
+    plainFormatter = new Intl.NumberFormat(locale, { useGrouping: false });
+    groupedFormatter = new Intl.NumberFormat(locale);
+  }
+  updateFormatters();
+
+  const fmt = (n) => plainFormatter.format(n);
+  const fmtGrouped = (n) => groupedFormatter.format(n);
+
+  /** Arabic count phrase for athkar: ذكر واحد / ذكران / 3 أذكار / 11 ذكراً */
+  function athkarCountLabel(n) {
+    if (n === 1) return 'ذكر واحد';
+    if (n === 2) return 'ذكران';
+    if (n >= 3 && n <= 10) return `${fmt(n)} أذكار`;
+    return `${fmt(n)} ذكراً`;
+  }
+
+  // ==========================================
+  // LIBRARY & GROUP RESOLUTION
+  // ==========================================
   function getFullLibrary() {
     return [...ATHKAR_LIBRARY, ...state.userCustomAthkar];
   }
 
-  // Check Daily Reset for stats
-  const currentDateStr = new Date().toISOString().slice(0, 10);
-  if (state.lastActiveDate !== currentDateStr) {
-    const lastDate = new Date(state.lastActiveDate);
-    const today = new Date(currentDateStr);
-    const diffTime = Math.abs(today - lastDate);
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+  function findLibraryItem(id) {
+    return ATHKAR_LIBRARY.find((i) => i.id === id) || state.userCustomAthkar.find((i) => i.id === id) || null;
+  }
 
-    if (diffDays === 1) {
-      state.streakDays += 1;
-    } else if (diffDays > 1) {
-      state.streakDays = 1;
+  /** Merge a group item ({id, target, text?}) with its library entry for display. */
+  function resolveItem(item) {
+    const lib = findLibraryItem(item.id);
+    return {
+      id: item.id,
+      text: (lib && lib.text) || item.text || '',
+      title: (lib && lib.title) || '',
+      category: (lib && lib.category) || item.category || 'أذكار',
+      virtue: (lib && lib.virtue) || item.virtue || DEFAULT_VIRTUE,
+      target: sanitizeTarget(item.target, (lib && lib.defaultTarget) || 33)
+    };
+  }
+
+  function getGroup(id) {
+    if (id === FREE_MODE_ID) {
+      return {
+        id: FREE_MODE_ID,
+        title: 'السبحة الحرة',
+        icon: '⚡️',
+        isFreeMode: true,
+        items: [{ ...FREE_MODE_ITEM, target: state.freeModeTarget }]
+      };
     }
-    state.todayCount = 0;
-    state.lastActiveDate = currentDateStr;
+    if (typeof id === 'string' && id.startsWith(LIB_PREFIX)) {
+      const lib = findLibraryItem(id.slice(LIB_PREFIX.length));
+      if (!lib) return null;
+      return {
+        id,
+        title: lib.title || lib.category || 'ذكر من المكتبة',
+        icon: '📿',
+        isLibrarySingle: true,
+        items: [{ id: lib.id, text: lib.text, target: lib.defaultTarget || 33 }]
+      };
+    }
+    return PRESET_GROUPS.find((g) => g.id === id) || state.customGroups.find((g) => g.id === id) || null;
+  }
+
+  function getActiveGroup() {
+    let group = getGroup(state.activeGroupId);
+    if (!group || !group.items || group.items.length === 0) {
+      state.activeGroupId = DEFAULT_GROUP_ID;
+      state.activeDhikrIndex = 0;
+      state.currentCount = 0;
+      saveActiveState();
+      group = getGroup(DEFAULT_GROUP_ID);
+    }
+    if (state.activeDhikrIndex > group.items.length - 1) {
+      state.activeDhikrIndex = group.items.length - 1;
+    }
+    return group;
+  }
+
+  function getActiveDhikrItem(group = getActiveGroup()) {
+    if (group.isFreeMode) return { ...FREE_MODE_ITEM, target: state.freeModeTarget };
+    return resolveItem(group.items[state.activeDhikrIndex]);
+  }
+
+  function getCurrentTarget(group = getActiveGroup()) {
+    return group.isFreeMode ? state.freeModeTarget : getActiveDhikrItem(group).target;
+  }
+
+  // ==========================================
+  // STATISTICS
+  // ==========================================
+  function pruneHistory() {
+    const keys = Object.keys(state.history).filter((k) => /^\d{4}-\d{2}-\d{2}$/.test(k)).sort();
+    const clean = {};
+    keys.slice(-HISTORY_DAYS_KEPT).forEach((k) => {
+      const v = parseInt(state.history[k], 10);
+      if (v > 0) clean[k] = v;
+    });
+    state.history = clean;
+  }
+
+  function recordCount(delta) {
+    const today = dateKey();
+    if (delta > 0 && state.lastCountDate !== today) {
+      const gap = state.lastCountDate ? daysBetween(state.lastCountDate, today) : Infinity;
+      state.streak = gap === 1 ? state.streak + 1 : 1;
+      state.lastCountDate = today;
+      state.bestStreak = Math.max(state.bestStreak, state.streak);
+    }
+    const next = Math.max(0, (state.history[today] || 0) + delta);
+    if (next > 0) state.history[today] = next;
+    else delete state.history[today];
+    state.totalCount = Math.max(0, state.totalCount + delta);
     saveStats();
   }
 
-  // Web Audio Context
+  function getTodayCount() {
+    return state.history[dateKey()] || 0;
+  }
+
+  /** Streak is only "alive" if the user counted today or yesterday. */
+  function getDisplayStreak() {
+    if (!state.lastCountDate) return 0;
+    return daysBetween(state.lastCountDate, dateKey()) <= 1 ? state.streak : 0;
+  }
+
+  // ==========================================
+  // AUDIO
+  // ==========================================
   let audioCtx = null;
+
   function getAudioContext() {
     if (!audioCtx) {
-      const AudioContext = window.AudioContext || window.webkitAudioContext;
-      audioCtx = new AudioContext();
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return null;
+      audioCtx = new Ctx();
     }
-    if (audioCtx.state === 'suspended') {
-      audioCtx.resume();
-    }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
     return audioCtx;
   }
 
-  // Sound Synthesizers
+  /** Schedule one oscillator "note" with an exponential decay envelope. */
+  function playTone(ctx, { type = 'sine', freq, freqEnd, gain, start = 0, duration }) {
+    const t0 = ctx.currentTime + start;
+    const osc = ctx.createOscillator();
+    const amp = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t0);
+    if (freqEnd) osc.frequency.exponentialRampToValueAtTime(freqEnd, t0 + duration);
+    amp.gain.setValueAtTime(gain, t0);
+    amp.gain.exponentialRampToValueAtTime(0.001, t0 + duration);
+    osc.connect(amp);
+    amp.connect(ctx.destination);
+    osc.start(t0);
+    osc.stop(t0 + duration + 0.01);
+  }
+
+  const CLICK_SOUND_DEFS = {
+    wood: { type: 'sine', freq: 450, freqEnd: 120, gain: 0.18, duration: 0.04 },
+    crystal: { type: 'triangle', freq: 1200, freqEnd: 600, gain: 0.2, duration: 0.05 },
+    metal: { type: 'sawtooth', freq: 800, freqEnd: 250, gain: 0.12, duration: 0.04 },
+    beep: { type: 'sine', freq: 880, gain: 0.1, duration: 0.03 }
+  };
+
+  const arpeggio = (type, notes, step, gain, duration) =>
+    notes.map((freq, i) => ({ type, freq, gain, start: i * step, duration }));
+
+  const COMPLETION_SOUND_DEFS = {
+    bell: arpeggio('triangle', [523.25, 659.25, 783.99, 1046.5], 0.1, 0.25, 0.6),
+    fanfare: arpeggio('triangle', [523.25, 698.46, 783.99, 1046.5, 1318.51], 0.09, 0.28, 0.7),
+    harp: arpeggio('sine', [440, 554.37, 659.25, 880, 1108.73], 0.07, 0.22, 0.8),
+    bowl: [
+      { type: 'sine', freq: 216, gain: 0.3, duration: 1.6 },
+      { type: 'triangle', freq: 432, gain: 0.12, duration: 1.6 }
+    ],
+    knock: [0, 0.12].map((start) => ({ type: 'sine', freq: 320, freqEnd: 80, gain: 0.3, start, duration: 0.08 }))
+  };
+
   function playClickSound() {
     if (!state.soundEnabled) return;
     try {
       const ctx = getAudioContext();
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-
-      switch (state.soundPreset) {
-        case 'crystal':
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(1200, ctx.currentTime);
-          osc.frequency.exponentialRampToValueAtTime(600, ctx.currentTime + 0.05);
-          gain.gain.setValueAtTime(0.2, ctx.currentTime);
-          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.05);
-          break;
-
-        case 'metal':
-          osc.type = 'sawtooth';
-          osc.frequency.setValueAtTime(800, ctx.currentTime);
-          osc.frequency.exponentialRampToValueAtTime(250, ctx.currentTime + 0.04);
-          gain.gain.setValueAtTime(0.12, ctx.currentTime);
-          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.04);
-          break;
-
-        case 'beep':
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(880, ctx.currentTime);
-          gain.gain.setValueAtTime(0.1, ctx.currentTime);
-          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.03);
-          break;
-
-        case 'wood':
-        default:
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(450, ctx.currentTime);
-          osc.frequency.exponentialRampToValueAtTime(120, ctx.currentTime + 0.04);
-          gain.gain.setValueAtTime(0.18, ctx.currentTime);
-          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.04);
-          break;
-      }
-
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.05);
+      if (ctx) playTone(ctx, CLICK_SOUND_DEFS[state.soundPreset] || CLICK_SOUND_DEFS.wood);
     } catch (e) {
-      console.warn("Audio play error", e);
+      console.warn('Audio play error', e);
     }
   }
 
   function playCompletionChime() {
-    if (!state.soundEnabled) return;
-    if (state.completionSoundPreset === 'silent') return;
-
+    if (!state.soundEnabled || state.completionSoundPreset === 'silent') return;
     try {
       const ctx = getAudioContext();
+      if (!ctx) return;
+      (COMPLETION_SOUND_DEFS[state.completionSoundPreset] || COMPLETION_SOUND_DEFS.bell)
+        .forEach((note) => playTone(ctx, note));
+    } catch (e) {
+      console.warn('Completion chime audio error', e);
+    }
+  }
 
-      switch (state.completionSoundPreset) {
-        case 'fanfare': {
-          const fanfareNotes = [523.25, 698.46, 783.99, 1046.50, 1318.51];
-          fanfareNotes.forEach((freq, idx) => {
-            const osc = ctx.createOscillator();
-            const gain = ctx.createGain();
-            osc.type = 'triangle';
-            osc.frequency.value = freq;
+  // ==========================================
+  // HAPTICS & WAKE LOCK
+  // ==========================================
+  const VIBRATION_PATTERNS = { light: 20, medium: 40, strong: 70, double: [25, 40, 25] };
 
-            const startTime = ctx.currentTime + idx * 0.09;
-            gain.gain.setValueAtTime(0.28, startTime);
-            gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.7);
+  function triggerHaptic(pattern) {
+    if (!state.vibrationEnabled || typeof navigator.vibrate !== 'function') return;
+    try {
+      navigator.vibrate(pattern || VIBRATION_PATTERNS[state.vibrationIntensity] || 40);
+    } catch (e) { /* some browsers throw without user activation */ }
+  }
 
-            osc.connect(gain);
-            gain.connect(ctx.destination);
-            osc.start(startTime);
-            osc.stop(startTime + 0.7);
-          });
-          break;
-        }
+  let wakeLock = null;
 
-        case 'harp': {
-          const harpNotes = [440, 554.37, 659.25, 880, 1108.73];
-          harpNotes.forEach((freq, idx) => {
-            const osc = ctx.createOscillator();
-            const gain = ctx.createGain();
-            osc.type = 'sine';
-            osc.frequency.value = freq;
-
-            const startTime = ctx.currentTime + idx * 0.07;
-            gain.gain.setValueAtTime(0.22, startTime);
-            gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.8);
-
-            osc.connect(gain);
-            gain.connect(ctx.destination);
-            osc.start(startTime);
-            osc.stop(startTime + 0.8);
-          });
-          break;
-        }
-
-        case 'bowl': {
-          const osc1 = ctx.createOscillator();
-          const osc2 = ctx.createOscillator();
-          const gain = ctx.createGain();
-
-          osc1.type = 'sine';
-          osc1.frequency.setValueAtTime(216, ctx.currentTime);
-
-          osc2.type = 'triangle';
-          osc2.frequency.setValueAtTime(432, ctx.currentTime);
-
-          gain.gain.setValueAtTime(0.35, ctx.currentTime);
-          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 1.6);
-
-          osc1.connect(gain);
-          osc2.connect(gain);
-          gain.connect(ctx.destination);
-
-          osc1.start();
-          osc2.start();
-          osc1.stop(ctx.currentTime + 1.6);
-          osc2.stop(ctx.currentTime + 1.6);
-          break;
-        }
-
-        case 'knock': {
-          [0, 0.12].forEach(delay => {
-            const osc = ctx.createOscillator();
-            const gain = ctx.createGain();
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(320, ctx.currentTime + delay);
-            osc.frequency.exponentialRampToValueAtTime(80, ctx.currentTime + delay + 0.08);
-
-            gain.gain.setValueAtTime(0.3, ctx.currentTime + delay);
-            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + 0.08);
-
-            osc.connect(gain);
-            gain.connect(ctx.destination);
-            osc.start(ctx.currentTime + delay);
-            osc.stop(ctx.currentTime + delay + 0.08);
-          });
-          break;
-        }
-
-        case 'bell':
-        default: {
-          const bellNotes = [523.25, 659.25, 783.99, 1046.50];
-          bellNotes.forEach((freq, idx) => {
-            const osc = ctx.createOscillator();
-            const gain = ctx.createGain();
-            osc.type = 'triangle';
-            osc.frequency.value = freq;
-
-            const startTime = ctx.currentTime + idx * 0.1;
-            gain.gain.setValueAtTime(0.25, startTime);
-            gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.6);
-
-            osc.connect(gain);
-            gain.connect(ctx.destination);
-            osc.start(startTime);
-            osc.stop(startTime + 0.6);
-          });
-          break;
-        }
+  async function updateWakeLock() {
+    if (!('wakeLock' in navigator)) return;
+    const wanted = state.keepAwake && document.visibilityState === 'visible';
+    try {
+      if (wanted && !wakeLock) {
+        wakeLock = await navigator.wakeLock.request('screen');
+        wakeLock.addEventListener('release', () => { wakeLock = null; });
+      } else if (!wanted && wakeLock) {
+        await wakeLock.release();
+        wakeLock = null;
       }
     } catch (e) {
-      console.warn("Completion chime audio error", e);
+      wakeLock = null;
     }
   }
 
-  // Trigger Vibration
-  function triggerHaptic(customPattern = null) {
-    if (!state.vibrationEnabled) return;
-    if (!('vibrate' in navigator)) return;
+  // ==========================================
+  // DOM REFERENCES
+  // ==========================================
+  const dom = {
+    themeColorMeta: document.querySelector('meta[name="theme-color"]'),
+    activeGroupBar: $('active-group-bar'),
+    activeGroupTitle: $('active-group-title'),
+    activeGroupSub: $('active-group-sub'),
+    activeGroupIcon: $('active-group-icon'),
+    freeModePills: $('free-mode-target-pills'),
+    dhikrCategoryTag: $('dhikr-category-tag'),
+    dhikrText: $('dhikr-text-display'),
+    dhikrVirtue: $('dhikr-virtue-hint'),
+    prevDhikrBtn: $('btn-prev-dhikr'),
+    nextDhikrBtn: $('btn-next-dhikr-inline'),
+    counterNumber: $('counter-number'),
+    counterTargetLabel: $('counter-target-label'),
+    ringProgress: $('ring-progress'),
+    ringWrapper: $('counter-ring-wrapper'),
+    counterContainer: document.querySelector('.counter-container'),
+    undoBtn: $('btn-undo'),
+    toggleVibBtn: $('btn-toggle-vib'),
+    toggleSndBtn: $('btn-toggle-snd'),
+    toggleAutoBtn: $('btn-toggle-auto'),
+    resetBtn: $('btn-reset-counter'),
+    statToday: $('stat-today'),
+    statTotal: $('stat-total'),
+    statStreak: $('stat-streak'),
+    statBestStreak: $('stat-best-streak'),
+    weekChart: $('week-chart'),
+    presetGroupsList: $('preset-groups-list'),
+    customGroupsList: $('custom-groups-list'),
+    librarySearch: $('library-search-input'),
+    libraryList: $('library-list'),
+    navItems: document.querySelectorAll('.nav-item'),
+    tabContents: document.querySelectorAll('.tab-content'),
+    settingsModal: $('modal-settings'),
+    celebrationModal: $('modal-celebration'),
+    celebrationTitle: $('celebration-title'),
+    celebrationSub: $('celebration-sub'),
+    celebrationPrimary: $('btn-celebration-primary'),
+    groupEditorModal: $('modal-group-editor'),
+    groupEditorForm: $('form-group-editor'),
+    groupEditorTitle: $('group-editor-modal-title'),
+    groupNameInput: $('custom-group-name'),
+    groupIconInput: $('custom-group-icon'),
+    batchTargetInput: $('batch-target-val'),
+    editorSelectedList: $('group-selected-list'),
+    editorSelectedCount: $('editor-selected-count'),
+    editorAvailableList: $('group-available-list'),
+    editorFilter: $('editor-library-filter'),
+    addDhikrModal: $('modal-add-library-dhikr'),
+    addDhikrForm: $('form-add-dhikr'),
+    categorySuggestions: $('category-suggestions'),
+    pwaBanner: $('pwa-install-banner'),
+    toast: $('toast')
+  };
 
-    if (customPattern) {
-      navigator.vibrate(customPattern);
+  // ==========================================
+  // TOAST
+  // ==========================================
+  let toastTimer = null;
+
+  function showToast(message, duration = 2600) {
+    dom.toast.textContent = message;
+    dom.toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => dom.toast.classList.remove('show'), duration);
+  }
+
+  // ==========================================
+  // MODALS
+  // ==========================================
+  const modalReturnFocus = new Map();
+
+  function openModal(modal, focusTarget) {
+    modalReturnFocus.set(modal, document.activeElement);
+    modal.dataset.openedAt = String(Date.now());
+    modal.classList.add('active');
+    const target = focusTarget || modal.querySelector('.modal-close') || modal.querySelector('button');
+    if (target) setTimeout(() => target.focus({ preventScroll: true }), 50);
+  }
+
+  function closeModal(modal) {
+    if (!modal || !modal.classList.contains('active')) return;
+    modal.classList.remove('active');
+    const back = modalReturnFocus.get(modal);
+    if (back && typeof back.focus === 'function' && document.contains(back)) back.focus({ preventScroll: true });
+    modalReturnFocus.delete(modal);
+  }
+
+  const getOpenModal = () => document.querySelector('.modal-overlay.active');
+
+  /** Guards against a fast tapper's next tap landing on a just-opened dialog's button. */
+  function modalJustOpened(modal) {
+    return Date.now() - Number(modal.dataset.openedAt || 0) < MODAL_CLICK_GUARD_MS;
+  }
+
+  document.addEventListener('click', (e) => {
+    const closer = e.target.closest('[data-close-modal]');
+    if (closer) {
+      const modal = closer.closest('.modal-overlay');
+      if (modal === dom.celebrationModal && modalJustOpened(modal)) return;
+      closeModal(modal);
       return;
     }
+    // Only the settings sheet closes on a backdrop tap: the editors hold unsaved
+    // input, and the celebration dialog would be dismissed by a fast tapper.
+    if (e.target === dom.settingsModal) closeModal(dom.settingsModal);
+  });
 
-    switch (state.vibrationIntensity) {
-      case 'light':
-        navigator.vibrate(20);
-        break;
-      case 'strong':
-        navigator.vibrate(70);
-        break;
-      case 'double':
-        navigator.vibrate([25, 40, 25]);
-        break;
-      case 'medium':
-      default:
-        navigator.vibrate(40);
-        break;
-    }
+  // ==========================================
+  // THEME
+  // ==========================================
+  function applyTheme(themeName) {
+    state.theme = oneOf(themeName, THEMES, 'emerald');
+    document.documentElement.setAttribute('data-theme', state.theme);
+    if (dom.themeColorMeta) dom.themeColorMeta.setAttribute('content', THEME_COLORS[state.theme]);
+    document.querySelectorAll('.theme-pill-btn').forEach((btn) => {
+      const active = btn.dataset.theme === state.theme;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    });
   }
 
-  // Save Helpers
-  function saveSettings() {
-    localStorage.setItem('subha_vibration', JSON.stringify(state.vibrationEnabled));
-    localStorage.setItem('subha_vib_intensity', state.vibrationIntensity);
-    localStorage.setItem('subha_sound', JSON.stringify(state.soundEnabled));
-    localStorage.setItem('subha_sound_preset', state.soundPreset);
-    localStorage.setItem('subha_completion_preset', state.completionSoundPreset);
-    localStorage.setItem('subha_auto_advance', JSON.stringify(state.autoAdvance));
-    localStorage.setItem('subha_theme', state.theme);
-    localStorage.setItem('subha_free_target', state.freeModeTarget.toString());
-  }
-
-  function saveStats() {
-    localStorage.setItem('subha_today_count', state.todayCount.toString());
-    localStorage.setItem('subha_total_count', state.totalCount.toString());
-    localStorage.setItem('subha_last_date', state.lastActiveDate);
-    localStorage.setItem('subha_streak', state.streakDays.toString());
-  }
-
-  function saveActiveState() {
-    localStorage.setItem('subha_active_group', state.activeGroupId);
-    localStorage.setItem('subha_active_dhikr_idx', state.activeDhikrIndex.toString());
-    localStorage.setItem('subha_current_count', state.currentCount.toString());
-  }
-
-  function saveCustomGroups() {
-    localStorage.setItem('subha_custom_groups', JSON.stringify(state.customGroups));
-  }
-
-  function saveUserCustomAthkar() {
-    localStorage.setItem('subha_custom_library', JSON.stringify(state.userCustomAthkar));
-  }
-
-  function getAllGroups() {
-    return [FREE_MODE_GROUP, ...PRESET_GROUPS, ...state.customGroups];
-  }
-
-  function getActiveGroup() {
-    const all = getAllGroups();
-    return all.find(g => g.id === state.activeGroupId) || PRESET_GROUPS[0];
-  }
-
-  function getActiveDhikrItem() {
-    const group = getActiveGroup();
-    if (group.id === "preset_free_mode") {
-      return {
-        id: "free_dhikr",
-        text: "تسبيح حر بدون نَص محدد ⚡️",
-        target: state.freeModeTarget,
-        virtue: "اذكر الله بما يفتح به عليك من التسابيح والأدعية.",
-        category: "سبحة حرة"
-      };
-    }
-    if (!group.items || group.items.length === 0) {
-      return { id: "custom", text: "سُبْحَانَ اللَّهِ", target: 33 };
-    }
-    const idx = Math.min(state.activeDhikrIndex, group.items.length - 1);
-    const item = group.items[idx];
-    
-    const fullLib = getFullLibrary();
-    const libMatch = fullLib.find(l => l.id === item.id);
-    return {
-      ...item,
-      virtue: item.virtue || (libMatch ? libMatch.virtue : "ذكر عظيم ورطوب لسان بذكر الله"),
-      category: item.category || (libMatch ? libMatch.category : "أذكار")
-    };
-  }
-
-  // DOM Elements
-  const activeGroupTitleEl = document.getElementById('active-group-title');
-  const activeGroupSubEl = document.getElementById('active-group-sub');
-  const activeGroupIconEl = document.getElementById('active-group-icon');
-
-  const freeModePillsBarEl = document.getElementById('free-mode-target-pills');
-
-  const dhikrCategoryTagEl = document.getElementById('dhikr-category-tag');
-  const dhikrTextDisplayEl = document.getElementById('dhikr-text-display');
-  const dhikrVirtueHintEl = document.getElementById('dhikr-virtue-hint');
-
-  const counterNumberEl = document.getElementById('counter-number');
-  const counterTargetLabelEl = document.getElementById('counter-target-label');
-  const ringProgressEl = document.getElementById('ring-progress');
-  const counterRingWrapperEl = document.getElementById('counter-ring-wrapper');
-
-  const statTodayEl = document.getElementById('stat-today');
-  const statTotalEl = document.getElementById('stat-total');
-  const statStreakEl = document.getElementById('stat-streak');
-
-  const toggleVibBtn = document.getElementById('btn-toggle-vib');
-  const toggleSndBtn = document.getElementById('btn-toggle-snd');
-  const toggleAutoBtn = document.getElementById('btn-toggle-auto');
-  const resetBtn = document.getElementById('btn-reset-counter');
-
-  const navItems = document.querySelectorAll('.nav-item');
-  const tabContents = document.querySelectorAll('.tab-content');
-
-  const settingsModal = document.getElementById('modal-settings');
-  const celebrationModal = document.getElementById('modal-celebration');
-  const groupEditorModal = document.getElementById('modal-group-editor');
-  const addDhikrModal = document.getElementById('modal-add-library-dhikr');
-
-  // Render Counter View
+  // ==========================================
+  // RENDER: COUNTER
+  // ==========================================
   function renderCounterScreen() {
     const group = getActiveGroup();
-    const item = getActiveDhikrItem();
+    const item = getActiveDhikrItem(group);
+    const target = getCurrentTarget(group);
+    const total = group.items.length;
+    const idx = state.activeDhikrIndex;
+    const isFree = Boolean(group.isFreeMode);
 
-    const isFreeMode = group.id === "preset_free_mode";
+    setText(dom.activeGroupTitle, group.title);
+    setText(dom.activeGroupIcon, group.icon || '📿');
+    setText(dom.activeGroupSub, isFree
+      ? 'تسبيح حر ومفتوح'
+      : total > 1 ? `الذكر ${fmt(idx + 1)} من ${fmt(total)}` : 'ذكر واحد');
 
-    if (activeGroupTitleEl) activeGroupTitleEl.textContent = group.title;
-    if (activeGroupSubEl) {
-      activeGroupSubEl.textContent = isFreeMode ? "تسبيح حر ومفتوح" : `الذكر ${state.activeDhikrIndex + 1} من ${group.items.length}`;
-    }
-    if (activeGroupIconEl) activeGroupIconEl.textContent = group.icon || "📿";
-
-    // Show/Hide Free Mode Target Pills
-    if (freeModePillsBarEl) {
-      freeModePillsBarEl.style.display = isFreeMode ? 'flex' : 'none';
-      if (isFreeMode) {
-        document.querySelectorAll('.target-pill-btn').forEach(btn => {
-          const tVal = parseInt(btn.dataset.target, 10);
-          btn.classList.toggle('active', tVal === state.freeModeTarget);
-        });
-      }
-    }
-
-    if (dhikrCategoryTagEl) dhikrCategoryTagEl.textContent = item.category || "أذكار";
-    if (dhikrTextDisplayEl) dhikrTextDisplayEl.textContent = item.text;
-    if (dhikrVirtueHintEl) dhikrVirtueHintEl.textContent = item.virtue || "";
-
-    if (counterNumberEl) counterNumberEl.textContent = state.currentCount;
-    const target = isFreeMode ? state.freeModeTarget : (item.target || 33);
-    if (counterTargetLabelEl) {
-      counterTargetLabelEl.textContent = target > 0 ? `الهدف: ${target}` : "هدف مفتوح ∞";
-    }
-
-    if (ringProgressEl) {
-      const circumference = 691;
-      if (target > 0) {
-        const percent = Math.min(state.currentCount / target, 1);
-        const offset = circumference - (percent * circumference);
-        ringProgressEl.style.strokeDashoffset = offset;
-      } else {
-        ringProgressEl.style.strokeDashoffset = 0;
-      }
-    }
-
-    if (toggleVibBtn) toggleVibBtn.classList.toggle('active', state.vibrationEnabled);
-    if (toggleSndBtn) toggleSndBtn.classList.toggle('active', state.soundEnabled);
-    if (toggleAutoBtn) toggleAutoBtn.classList.toggle('active', state.autoAdvance);
-  }
-
-  function renderStatsScreen() {
-    if (statTodayEl) statTodayEl.textContent = state.todayCount.toLocaleString('ar-EG');
-    if (statTotalEl) statTotalEl.textContent = state.totalCount.toLocaleString('ar-EG');
-    if (statStreakEl) statStreakEl.textContent = state.streakDays.toLocaleString('ar-EG');
-  }
-
-  // Render Groups View with Copy / Edit / Delete Actions
-  function renderGroupsScreen() {
-    const presetContainer = document.getElementById('preset-groups-list');
-    const customContainer = document.getElementById('custom-groups-list');
-    if (!presetContainer) return;
-
-    presetContainer.innerHTML = '';
-    PRESET_GROUPS.forEach(g => {
-      const isSelected = g.id === state.activeGroupId;
-      const el = document.createElement('div');
-      el.className = `group-card-item ${isSelected ? 'selected-active' : ''}`;
-      el.innerHTML = `
-        <div class="group-item-left">
-          <div class="group-avatar">${g.icon}</div>
-          <div>
-            <div class="group-details-title">${g.title}</div>
-            <div class="group-details-desc">${g.description}</div>
-          </div>
-        </div>
-        <div style="display:flex; gap:6px; align-items:center;">
-          <button class="sm-btn btn-copy-group" title="نسخ المجموعة وتعديلها">📋 نسخ</button>
-          <div class="group-count-pill">${g.items.length} أذكار</div>
-        </div>
-      `;
-
-      el.addEventListener('click', (e) => {
-        if (e.target.classList.contains('btn-copy-group')) {
-          e.stopPropagation();
-          duplicateGroup(g);
-          return;
-        }
-        state.activeGroupId = g.id;
-        state.activeDhikrIndex = 0;
-        state.currentCount = 0;
-        saveActiveState();
-        renderCounterScreen();
-        switchTab('tab-counter');
+    dom.freeModePills.hidden = !isFree;
+    if (isFree) {
+      dom.freeModePills.querySelectorAll('.target-pill-btn').forEach((btn) => {
+        const active = parseInt(btn.dataset.target, 10) === state.freeModeTarget;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-pressed', String(active));
       });
-
-      presetContainer.appendChild(el);
-    });
-
-    if (customContainer) {
-      customContainer.innerHTML = '';
-      if (state.customGroups.length === 0) {
-        customContainer.innerHTML = `<div style="text-align:center; color: var(--text-muted); font-size:0.85rem; padding:16px;">لا توجد مجموعات مخصصة حتى الآن. أضف مجموعتك الخاصة أو انسخ إحدى المجموعات الجاهزة!</div>`;
-      } else {
-        state.customGroups.forEach((g, idx) => {
-          const isSelected = g.id === state.activeGroupId;
-          const el = document.createElement('div');
-          el.className = `group-card-item ${isSelected ? 'selected-active' : ''}`;
-          el.innerHTML = `
-            <div class="group-item-left">
-              <div class="group-avatar">${g.icon || '📿'}</div>
-              <div>
-                <div class="group-details-title">${g.title}</div>
-                <div class="group-details-desc">${g.items.length} أذكار مخصصة</div>
-              </div>
-            </div>
-            <div style="display:flex; gap:6px; align-items:center;">
-              <button class="sm-btn btn-edit-custom" data-idx="${idx}" title="تعديل إعادة الترتيب والأهداف">✏️ تعديل</button>
-              <button class="sm-btn btn-copy-group" title="نسخ المجموعة">📋</button>
-              <button class="sm-btn btn-delete-custom" data-idx="${idx}" title="حذف المجموعة">🗑️</button>
-            </div>
-          `;
-
-          el.addEventListener('click', (e) => {
-            if (e.target.classList.contains('btn-edit-custom')) {
-              e.stopPropagation();
-              openGroupEditor(g);
-              return;
-            }
-            if (e.target.classList.contains('btn-copy-group')) {
-              e.stopPropagation();
-              duplicateGroup(g);
-              return;
-            }
-            if (e.target.classList.contains('btn-delete-custom')) {
-              e.stopPropagation();
-              if (confirm(`هل أنت تأكد من حذف مجموعة "${g.title}"؟`)) {
-                state.customGroups.splice(idx, 1);
-                saveCustomGroups();
-                if (state.activeGroupId === g.id) {
-                  state.activeGroupId = PRESET_GROUPS[0].id;
-                  state.activeDhikrIndex = 0;
-                  state.currentCount = 0;
-                  saveActiveState();
-                }
-                renderGroupsScreen();
-              }
-              return;
-            }
-
-            state.activeGroupId = g.id;
-            state.activeDhikrIndex = 0;
-            state.currentCount = 0;
-            saveActiveState();
-            renderCounterScreen();
-            switchTab('tab-counter');
-          });
-
-          customContainer.appendChild(el);
-        });
-      }
     }
+
+    const showNav = !isFree && total > 1;
+    dom.prevDhikrBtn.hidden = !showNav;
+    dom.nextDhikrBtn.hidden = !showNav;
+    dom.prevDhikrBtn.disabled = !showNav || idx === 0;
+    dom.nextDhikrBtn.disabled = !showNav || idx >= total - 1;
+
+    setText(dom.dhikrCategoryTag, item.title || item.category || 'أذكار');
+    setText(dom.dhikrText, item.text);
+    const len = item.text.length;
+    dom.dhikrText.classList.toggle('is-medium', len > 45 && len <= 120);
+    dom.dhikrText.classList.toggle('is-long', len > 120);
+    dom.counterContainer.classList.toggle('has-long-text', len > 120);
+    if (dom.dhikrText.dataset.itemKey !== `${group.id}:${idx}`) {
+      dom.dhikrText.dataset.itemKey = `${group.id}:${idx}`;
+      dom.dhikrText.scrollTop = 0;
+      dom.dhikrVirtue.classList.remove('expanded');
+    }
+    setText(dom.dhikrVirtue, item.virtue || '');
+
+    const countText = fmt(state.currentCount);
+    setText(dom.counterNumber, countText);
+    dom.counterNumber.dataset.digits = String(Math.max(3, String(state.currentCount).length));
+    setText(dom.counterTargetLabel, target > 0 ? `الهدف: ${fmt(target)}` : 'هدف مفتوح ∞');
+
+    const percent = target > 0 ? Math.min(state.currentCount / target, 1) : (state.currentCount > 0 ? 1 : 0);
+    dom.ringProgress.style.strokeDashoffset = String(RING_CIRCUMFERENCE * (1 - percent));
+    dom.ringProgress.classList.toggle('is-empty', percent === 0);
+    dom.ringWrapper.setAttribute('aria-label', `اضغط للتسبيح. العدد ${countText}`);
+
+    setToolState(dom.toggleVibBtn, state.vibrationEnabled);
+    setToolState(dom.toggleSndBtn, state.soundEnabled);
+    setToolState(dom.toggleAutoBtn, state.autoAdvance);
+    dom.toggleAutoBtn.disabled = isFree;
+    dom.undoBtn.disabled = state.currentCount === 0;
   }
 
-  function renderLibraryScreen(query = '') {
-    const libraryContainer = document.getElementById('library-list');
-    if (!libraryContainer) return;
+  function setToolState(btn, on) {
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-pressed', String(on));
+  }
 
-    libraryContainer.innerHTML = '';
-    const fullLib = getFullLibrary();
-    const filtered = fullLib.filter(item => 
-      item.text.includes(query) || 
-      item.category.includes(query) || 
-      (item.virtue && item.virtue.includes(query))
-    );
-
-    filtered.forEach(item => {
-      const card = document.createElement('div');
-      card.className = 'library-item-card';
-      card.innerHTML = `
-        <div class="library-item-header">
-          <span class="dhikr-category-tag">${item.category}</span>
-          <span style="font-size:0.8rem; color:var(--gold-main); font-weight:700;">الهدف: ${item.defaultTarget || 33}</span>
-        </div>
-        <div class="library-item-text">${item.text}</div>
-        ${item.virtue ? `<div class="library-item-virtue">${item.virtue}</div>` : ''}
-        <div class="library-item-actions">
-          <button class="sm-btn sm-btn-gold btn-start-dhikr">تسبيح هذا الذكر الآن</button>
-        </div>
-      `;
-
-      card.querySelector('.btn-start-dhikr').addEventListener('click', () => {
-        const tempGroup = {
-          id: `temp_${Date.now()}`,
-          title: item.category,
-          icon: "📿",
-          description: "ذكر من المكتبة",
-          items: [{ id: item.id, text: item.text, target: item.defaultTarget || 33, virtue: item.virtue, category: item.category }]
-        };
-        state.customGroups.unshift(tempGroup);
-        saveCustomGroups();
-        state.activeGroupId = tempGroup.id;
-        state.activeDhikrIndex = 0;
-        state.currentCount = 0;
-        saveActiveState();
-        renderCounterScreen();
-        switchTab('tab-counter');
-      });
-
-      libraryContainer.appendChild(card);
+  function renderFreeModePillLabels() {
+    dom.freeModePills.querySelectorAll('.target-pill-btn').forEach((btn) => {
+      const value = parseInt(btn.dataset.target, 10);
+      btn.textContent = value === 0 ? 'مفتوح ∞' : fmt(value);
     });
   }
 
-  // Duplicate / Copy any Group
-  function duplicateGroup(groupToCopy) {
-    const copiedGroup = {
-      id: `custom_${Date.now()}`,
-      title: `${groupToCopy.title} (نسخة)`,
-      icon: groupToCopy.icon || '📿',
-      description: groupToCopy.description || 'نسخة مخصصة',
-      isPreset: false,
-      items: JSON.parse(JSON.stringify(groupToCopy.items))
-    };
-    state.customGroups.push(copiedGroup);
-    saveCustomGroups();
-    renderGroupsScreen();
-    // Open editor for the new copied group
-    openGroupEditor(copiedGroup);
+  function spawnRipple(e) {
+    const rect = dom.ringWrapper.getBoundingClientRect();
+    const size = rect.width;
+    const x = e && Number.isFinite(e.clientX) ? e.clientX - rect.left : rect.width / 2;
+    const y = e && Number.isFinite(e.clientY) ? e.clientY - rect.top : rect.height / 2;
+    const ripple = h('span', { class: 'ripple-effect' });
+    ripple.style.width = ripple.style.height = `${size}px`;
+    ripple.style.left = `${x - size / 2}px`;
+    ripple.style.top = `${y - size / 2}px`;
+    dom.ringWrapper.appendChild(ripple);
+    ripple.addEventListener('animationend', () => ripple.remove(), { once: true });
+    setTimeout(() => ripple.remove(), 800);
   }
 
-  // Open Group Editor Modal for Creation or Edit
-  function openGroupEditor(groupToEdit = null) {
-    if (!groupEditorModal) return;
-    
-    state.editingGroupId = groupToEdit ? groupToEdit.id : null;
-    const modalTitleEl = document.getElementById('group-editor-modal-title');
-    const nameInput = document.getElementById('custom-group-name');
-    const iconInput = document.getElementById('custom-group-icon');
+  function flashRingComplete() {
+    dom.ringWrapper.classList.remove('is-complete');
+    void dom.ringWrapper.offsetWidth; // restart animation
+    dom.ringWrapper.classList.add('is-complete');
+  }
 
-    if (modalTitleEl) {
-      modalTitleEl.textContent = groupToEdit ? `تعديل مجموعة: ${groupToEdit.title}` : 'إنشاء مجموعة أذكار مخصصة';
+  // ==========================================
+  // COUNTER ACTIONS
+  // ==========================================
+  function cancelPendingAdvance() {
+    if (state.advanceTimer) {
+      clearTimeout(state.advanceTimer);
+      state.advanceTimer = null;
     }
-    if (nameInput) nameInput.value = groupToEdit ? groupToEdit.title : '';
-    if (iconInput) iconInput.value = groupToEdit ? (groupToEdit.icon || '📿') : '📿';
-
-    // Populate Selected List Items
-    if (groupToEdit) {
-      state.editingGroupItems = JSON.parse(JSON.stringify(groupToEdit.items));
-    } else {
-      state.editingGroupItems = [];
-    }
-
-    renderGroupEditorChecklist();
-    groupEditorModal.classList.add('active');
   }
 
-  // Render Group Editor Checklist & Item Reordering Controls
-  function renderGroupEditorChecklist() {
-    const checklistContainer = document.getElementById('group-athkar-select-list');
-    if (!checklistContainer) return;
-
-    checklistContainer.innerHTML = '';
-    const fullLib = getFullLibrary();
-
-    // Group items into selected vs available
-    fullLib.forEach(item => {
-      // Find index in editingGroupItems if selected
-      const existingIdx = state.editingGroupItems.findIndex(i => i.id === item.id);
-      const isSelected = existingIdx !== -1;
-      const targetVal = isSelected ? state.editingGroupItems[existingIdx].target : (item.defaultTarget || 33);
-
-      const div = document.createElement('div');
-      div.style.display = 'flex';
-      div.style.alignItems = 'center';
-      div.style.justifyContent = 'space-between';
-      div.style.gap = '8px';
-      div.style.padding = '8px 0';
-      div.style.borderBottom = '1px solid rgba(255,255,255,0.08)';
-
-      div.innerHTML = `
-        <div style="display:flex; align-items:center; gap:8px; flex:1;">
-          <input type="checkbox" id="chk_${item.id}" ${isSelected ? 'checked' : ''} style="width:18px; height:18px; accent-color: var(--gold-main)">
-          <label for="chk_${item.id}" style="font-size:0.9rem; font-family: var(--font-quran); line-height:1.4;">${item.text}</label>
-        </div>
-        <div style="display:flex; align-items:center; gap:6px;">
-          ${isSelected ? `
-            <button type="button" class="reorder-btn btn-move-up" data-id="${item.id}" title="تحريك لأعلى">▲</button>
-            <button type="button" class="reorder-btn btn-move-down" data-id="${item.id}" title="تحريك لأسفل">▼</button>
-          ` : ''}
-          <input type="number" id="target_${item.id}" value="${targetVal}" min="1" max="9999" style="width:58px; padding:4px; border-radius:6px; border:1px solid rgba(255,255,255,0.2); background:rgba(0,0,0,0.4); color:var(--text-main); text-align:center;">
-        </div>
-      `;
-
-      // Event Listeners for Checkbox and Reordering
-      const chk = div.querySelector(`#chk_${item.id}`);
-      chk.addEventListener('change', (e) => {
-        const tgtVal = parseInt(div.querySelector(`#target_${item.id}`).value, 10) || 33;
-        if (e.target.checked) {
-          if (!state.editingGroupItems.some(i => i.id === item.id)) {
-            state.editingGroupItems.push({
-              id: item.id,
-              text: item.text,
-              target: tgtVal,
-              virtue: item.virtue,
-              category: item.category
-            });
-          }
-        } else {
-          state.editingGroupItems = state.editingGroupItems.filter(i => i.id !== item.id);
-        }
-        renderGroupEditorChecklist();
-      });
-
-      const btnUp = div.querySelector('.btn-move-up');
-      const btnDown = div.querySelector('.btn-move-down');
-
-      if (btnUp) {
-        btnUp.addEventListener('click', () => {
-          const idx = state.editingGroupItems.findIndex(i => i.id === item.id);
-          if (idx > 0) {
-            const temp = state.editingGroupItems[idx];
-            state.editingGroupItems[idx] = state.editingGroupItems[idx - 1];
-            state.editingGroupItems[idx - 1] = temp;
-            renderGroupEditorChecklist();
-          }
-        });
-      }
-
-      if (btnDown) {
-        btnDown.addEventListener('click', () => {
-          const idx = state.editingGroupItems.findIndex(i => i.id === item.id);
-          if (idx !== -1 && idx < state.editingGroupItems.length - 1) {
-            const temp = state.editingGroupItems[idx];
-            state.editingGroupItems[idx] = state.editingGroupItems[idx + 1];
-            state.editingGroupItems[idx + 1] = temp;
-            renderGroupEditorChecklist();
-          }
-        });
-      }
-
-      checklistContainer.appendChild(div);
-    });
-  }
-
-  // Batch Apply Target to All Selected Athkar
-  const btnApplyBatchTarget = document.getElementById('btn-apply-batch-target');
-  if (btnApplyBatchTarget) {
-    btnApplyBatchTarget.addEventListener('click', () => {
-      const batchValInput = document.getElementById('batch-target-val');
-      const targetVal = parseInt(batchValInput ? batchValInput.value : '100', 10) || 100;
-
-      state.editingGroupItems.forEach(item => {
-        item.target = targetVal;
-      });
-
-      renderGroupEditorChecklist();
-      alert(`تم تطبيق الهدف (${targetVal}) على جميع الأذكار المحددة للمجموعة.`);
-    });
-  }
-
-  // Increment Counter
   function incrementCounter(e) {
-    const group = getActiveGroup();
-    const item = getActiveDhikrItem();
-    const target = group.id === "preset_free_mode" ? state.freeModeTarget : (item.target || 33);
+    // Ignore taps while a dialog is up or while auto-advancing, so fast tapping
+    // can't overshoot into (or skip) the next dhikr.
+    if (getOpenModal() || state.advanceTimer) return;
 
     state.currentCount += 1;
-    state.todayCount += 1;
-    state.totalCount += 1;
-
+    recordCount(1);
     saveActiveState();
-    saveStats();
 
     triggerHaptic();
     playClickSound();
-
-    if (e && counterRingWrapperEl) {
-      const rect = counterRingWrapperEl.getBoundingClientRect();
-      const circle = document.createElement('span');
-      circle.className = 'ripple-effect';
-      const size = Math.max(rect.width, rect.height);
-      circle.style.width = circle.style.height = `${size}px`;
-      circle.style.left = `${(e.clientX || rect.left + rect.width / 2) - rect.left - size / 2}px`;
-      circle.style.top = `${(e.clientY || rect.top + rect.height / 2) - rect.top - size / 2}px`;
-      counterRingWrapperEl.appendChild(circle);
-      setTimeout(() => circle.remove(), 400);
-    }
-
+    spawnRipple(e);
     renderCounterScreen();
 
-    if (target > 0 && state.currentCount >= target) {
-      handleTargetReached(group, item);
-    }
+    const target = getCurrentTarget();
+    if (target > 0 && state.currentCount === target) handleTargetReached();
   }
 
-  function handleTargetReached(group, item) {
-    triggerHaptic([100, 100, 200, 100, 300]);
-    playCompletionChime();
-
-    const isFreeMode = group.id === "preset_free_mode";
-    const isLastDhikrInGroup = isFreeMode || (state.activeDhikrIndex >= group.items.length - 1);
-
-    if (state.autoAdvance && !isFreeMode) {
-      if (!isLastDhikrInGroup) {
-        setTimeout(() => {
-          state.activeDhikrIndex += 1;
-          state.currentCount = 0;
-          saveActiveState();
-          renderCounterScreen();
-        }, 600);
-      } else {
-        showCelebrationModal(group.title, true);
-      }
-    } else {
-      showCelebrationModal(isFreeMode ? "التسبيح الحر" : item.text, isLastDhikrInGroup);
-    }
+  function undoLastCount() {
+    if (state.currentCount <= 0 || state.advanceTimer) return;
+    state.currentCount -= 1;
+    recordCount(-1);
+    saveActiveState();
+    triggerHaptic(15);
+    renderCounterScreen();
   }
 
-  function showCelebrationModal(titleText, isGroupFinished) {
-    if (!celebrationModal) return;
-    const celTitle = document.getElementById('celebration-title');
-    const celSub = document.getElementById('celebration-sub');
-
-    if (celTitle) {
-      celTitle.textContent = isGroupFinished ? `مبارك! أتممت ${titleText}` : `أتممت الهدف لـ: ${titleText}`;
-    }
-    if (celSub) {
-      celSub.textContent = isGroupFinished ? "تقبل الله طاعتك وجعلها في ميزان حسناتك" : "واصل التسبيح بالذكر التالي أو أعد الكرّة";
-    }
-
-    celebrationModal.classList.add('active');
-  }
-
-  function switchTab(targetTabId) {
-    navItems.forEach(item => {
-      item.classList.toggle('active', item.dataset.tab === targetTabId);
-    });
-    tabContents.forEach(tab => {
-      tab.classList.toggle('active', tab.id === targetTabId);
-    });
-
-    if (targetTabId === 'tab-counter') renderCounterScreen();
-    if (targetTabId === 'tab-groups') renderGroupsScreen();
-    if (targetTabId === 'tab-library') renderLibraryScreen();
-    if (targetTabId === 'tab-stats') renderStatsScreen();
-  }
-
-  navItems.forEach(item => {
-    item.addEventListener('click', () => {
-      switchTab(item.dataset.tab);
-    });
-  });
-
-  // Free Mode Quick Launcher Button in Header & Groups
-  const btnFreeModeHeader = document.getElementById('btn-free-mode-quick');
-  const btnFreeModeLaunch = document.getElementById('btn-launch-free-mode');
-
-  function activateFreeMode() {
-    state.activeGroupId = "preset_free_mode";
-    state.activeDhikrIndex = 0;
+  function goToDhikr(index) {
+    cancelPendingAdvance();
+    const group = getActiveGroup();
+    state.activeDhikrIndex = Math.max(0, Math.min(index, group.items.length - 1));
     state.currentCount = 0;
     saveActiveState();
     renderCounterScreen();
+  }
+
+  function selectGroup(groupId) {
+    cancelPendingAdvance();
+    if (groupId !== state.activeGroupId) {
+      state.activeGroupId = groupId;
+      state.activeDhikrIndex = 0;
+      state.currentCount = 0;
+      saveActiveState();
+    }
     switchTab('tab-counter');
   }
 
-  if (btnFreeModeHeader) btnFreeModeHeader.addEventListener('click', activateFreeMode);
-  if (btnFreeModeLaunch) btnFreeModeLaunch.addEventListener('click', activateFreeMode);
+  function handleTargetReached() {
+    const group = getActiveGroup();
+    triggerHaptic([100, 80, 200]);
+    playCompletionChime();
+    flashRingComplete();
 
-  // Free Mode Target Pills Bar Selection
-  document.querySelectorAll('.target-pill-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const targetVal = parseInt(btn.dataset.target, 10);
-      state.freeModeTarget = targetVal;
-      state.currentCount = 0;
-      saveSettings();
-      saveActiveState();
-      renderCounterScreen();
-    });
+    if (group.isFreeMode) {
+      showCelebration('free', group);
+      return;
+    }
+
+    const isLast = state.activeDhikrIndex >= group.items.length - 1;
+    if (state.autoAdvance && !isLast) {
+      state.advanceTimer = setTimeout(() => {
+        state.advanceTimer = null;
+        goToDhikr(state.activeDhikrIndex + 1);
+      }, AUTO_ADVANCE_DELAY_MS);
+    } else {
+      showCelebration(isLast ? 'group-done' : 'item-done', group);
+    }
+  }
+
+  let celebrationAction = null;
+
+  function showCelebration(kind, group) {
+    const item = getActiveDhikrItem(group);
+    let title;
+    let sub;
+    let primaryLabel;
+
+    if (kind === 'free') {
+      title = `أتممت ${fmt(state.freeModeTarget)} تسبيحة`;
+      sub = 'تقبل الله منك، يمكنك متابعة العد أو بدء دورة جديدة';
+      primaryLabel = 'دورة جديدة ↺';
+      celebrationAction = () => goToDhikr(0);
+    } else if (kind === 'group-done') {
+      title = group.items.length > 1 ? `مبارك! أتممت ${group.title}` : `أتممت: ${truncate(item.title || item.text, 40)}`;
+      sub = 'تقبل الله طاعتك وجعلها في ميزان حسناتك';
+      primaryLabel = 'إعادة من البداية ↺';
+      celebrationAction = () => goToDhikr(0);
+    } else {
+      title = `أتممت: ${truncate(item.title || item.text, 40)}`;
+      sub = 'واصل بالذكر التالي';
+      primaryLabel = 'الذكر التالي ←';
+      celebrationAction = () => goToDhikr(state.activeDhikrIndex + 1);
+    }
+
+    dom.celebrationTitle.textContent = title;
+    dom.celebrationSub.textContent = sub;
+    dom.celebrationPrimary.textContent = primaryLabel;
+    openModal(dom.celebrationModal, dom.celebrationPrimary);
+  }
+
+  dom.celebrationPrimary.addEventListener('click', () => {
+    if (modalJustOpened(dom.celebrationModal)) return;
+    closeModal(dom.celebrationModal);
+    if (celebrationAction) celebrationAction();
+    celebrationAction = null;
   });
 
-  if (counterRingWrapperEl) {
-    counterRingWrapperEl.addEventListener('pointerdown', (e) => {
+  // Ring input: pointerdown for zero-latency counting on touch screens.
+  dom.ringWrapper.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    e.preventDefault();
+    getAudioContext();
+    dom.ringWrapper.classList.add('is-pressed');
+    incrementCounter(e);
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach((type) => {
+    dom.ringWrapper.addEventListener(type, () => dom.ringWrapper.classList.remove('is-pressed'));
+  });
+  dom.ringWrapper.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  // Keyboard: Space/Enter/↑ counts, Backspace/↓ undoes (counter tab, nothing else focused).
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      const modal = getOpenModal();
+      if (modal) closeModal(modal);
+      return;
+    }
+    if (getOpenModal() || state.activeTab !== 'tab-counter' || e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = e.target;
+    if (t !== dom.ringWrapper && t.closest && t.closest('input, textarea, select, button, a')) return;
+
+    if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowUp' || e.key === '+') {
       e.preventDefault();
-      incrementCounter(e);
-    });
-  }
+      if (!e.repeat) incrementCounter(null);
+    } else if (e.key === 'Backspace' || e.key === 'ArrowDown' || e.key === '-') {
+      e.preventDefault();
+      undoLastCount();
+    }
+  });
 
-  if (activeGroupBarEl = document.getElementById('active-group-bar')) {
-    activeGroupBarEl.addEventListener('click', () => switchTab('tab-groups'));
-  }
+  dom.activeGroupBar.addEventListener('click', () => switchTab('tab-groups'));
+  dom.prevDhikrBtn.addEventListener('click', () => goToDhikr(state.activeDhikrIndex - 1));
+  dom.nextDhikrBtn.addEventListener('click', () => goToDhikr(state.activeDhikrIndex + 1));
+  dom.dhikrVirtue.addEventListener('click', () => dom.dhikrVirtue.classList.toggle('expanded'));
 
-  // Toolbar Actions
-  if (toggleVibBtn) {
-    toggleVibBtn.addEventListener('click', () => {
-      state.vibrationEnabled = !state.vibrationEnabled;
-      saveSettings();
-      triggerHaptic();
+  dom.freeModePills.addEventListener('click', (e) => {
+    const btn = e.target.closest('.target-pill-btn');
+    if (!btn) return;
+    const value = parseInt(btn.dataset.target, 10);
+    if (value === state.freeModeTarget) return;
+    state.freeModeTarget = value;
+    saveSettings();
+    // Keep the running count unless it's already past the new target.
+    if (value > 0 && state.currentCount >= value) state.currentCount = 0;
+    saveActiveState();
+    renderCounterScreen();
+  });
+
+  dom.undoBtn.addEventListener('click', undoLastCount);
+
+  dom.toggleVibBtn.addEventListener('click', () => {
+    state.vibrationEnabled = !state.vibrationEnabled;
+    saveSettings();
+    triggerHaptic();
+    renderCounterScreen();
+    showToast(state.vibrationEnabled ? 'تم تفعيل الاهتزاز' : 'تم إيقاف الاهتزاز', 1400);
+  });
+
+  dom.toggleSndBtn.addEventListener('click', () => {
+    state.soundEnabled = !state.soundEnabled;
+    saveSettings();
+    playClickSound();
+    renderCounterScreen();
+    showToast(state.soundEnabled ? 'تم تفعيل الصوت' : 'تم كتم الصوت', 1400);
+  });
+
+  dom.toggleAutoBtn.addEventListener('click', () => {
+    state.autoAdvance = !state.autoAdvance;
+    saveSettings();
+    renderCounterScreen();
+    showToast(state.autoAdvance ? 'الانتقال التلقائي للذكر التالي: مفعّل' : 'الانتقال التلقائي: متوقف', 1600);
+  });
+
+  dom.resetBtn.addEventListener('click', () => {
+    if (state.currentCount === 0) return;
+    if (confirm('هل تريد إعادة ضبط العداد للذكر الحالي؟')) {
+      cancelPendingAdvance();
+      state.currentCount = 0;
+      saveActiveState();
       renderCounterScreen();
-    });
+    }
+  });
+
+  function activateFreeMode() {
+    selectGroup(FREE_MODE_ID);
+  }
+  $('btn-free-mode-quick').addEventListener('click', activateFreeMode);
+  $('btn-launch-free-mode').addEventListener('click', activateFreeMode);
+
+  // ==========================================
+  // RENDER: STATS
+  // ==========================================
+  const WEEKDAY_SHORT = ['أحد', 'إثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
+
+  function renderStatsScreen() {
+    setText(dom.statToday, fmtGrouped(getTodayCount()));
+    setText(dom.statTotal, fmtGrouped(state.totalCount));
+    setText(dom.statStreak, fmtGrouped(getDisplayStreak()));
+    setText(dom.statBestStreak, fmtGrouped(state.bestStreak));
+
+    const today = dateKey();
+    const days = [];
+    for (let i = 6; i >= 0; i--) {
+      const key = shiftDateKey(today, -i);
+      days.push({ key, count: state.history[key] || 0 });
+    }
+    const max = Math.max(1, ...days.map((d) => d.count));
+
+    dom.weekChart.replaceChildren(...days.map((d) => {
+      const weekday = new Date(keyToUTC(d.key)).getUTCDay();
+      const fill = h('div', { class: 'week-bar-fill' });
+      fill.style.height = `${Math.round((d.count / max) * 100)}%`;
+      return h('div', {
+        class: `week-bar${d.count > 0 ? ' has-value' : ''}${d.key === today ? ' is-today' : ''}`,
+        title: `${d.key}: ${fmtGrouped(d.count)}`
+      },
+      h('span', { class: 'week-bar-value' }, d.count > 0 ? fmtGrouped(d.count) : ''),
+      fill,
+      h('span', { class: 'week-bar-label' }, d.key === today ? 'اليوم' : WEEKDAY_SHORT[weekday]));
+    }));
+    dom.weekChart.setAttribute('aria-label',
+      `تسبيحات آخر سبعة أيام: ${days.map((d) => fmtGrouped(d.count)).join('، ')}`);
   }
 
-  if (toggleSndBtn) {
-    toggleSndBtn.addEventListener('click', () => {
-      state.soundEnabled = !state.soundEnabled;
-      saveSettings();
-      playClickSound();
-      renderCounterScreen();
-    });
+  // ==========================================
+  // RENDER: GROUPS
+  // ==========================================
+  function groupCard(group, { description, actions }) {
+    const isActive = group.id === state.activeGroupId;
+    return h('div', { class: `group-card-item${isActive ? ' selected-active' : ''}` },
+      h('button', {
+        type: 'button',
+        class: 'group-card-main',
+        'aria-current': isActive ? 'true' : null,
+        onclick: () => selectGroup(group.id)
+      },
+      h('span', { class: 'group-avatar', 'aria-hidden': 'true' }, group.icon || '📿'),
+      h('span', { class: 'group-card-text' },
+        h('span', { class: 'group-details-title' }, group.title),
+        h('span', { class: 'group-details-desc' }, description))),
+      h('div', { class: 'group-card-actions' }, actions));
   }
 
-  if (toggleAutoBtn) {
-    toggleAutoBtn.addEventListener('click', () => {
-      state.autoAdvance = !state.autoAdvance;
-      saveSettings();
-      renderCounterScreen();
-    });
+  function renderGroupsScreen() {
+    dom.presetGroupsList.replaceChildren(...PRESET_GROUPS.map((g) => groupCard(g, {
+      description: `${g.description} · ${athkarCountLabel(g.items.length)}`,
+      actions: [
+        h('button', {
+          type: 'button',
+          class: 'sm-btn',
+          title: 'نسخ المجموعة وتعديلها',
+          onclick: () => duplicateGroup(g)
+        }, '📋 نسخ')
+      ]
+    })));
+
+    if (state.customGroups.length === 0) {
+      dom.customGroupsList.replaceChildren(h('div', { class: 'empty-state' },
+        'لا توجد مجموعات مخصصة بعد. أنشئ مجموعتك الخاصة أو انسخ إحدى المجموعات الجاهزة وعدّلها.'));
+      return;
+    }
+
+    dom.customGroupsList.replaceChildren(...state.customGroups.map((g) => groupCard(g, {
+      description: athkarCountLabel(g.items.length),
+      actions: [
+        h('button', {
+          type: 'button', class: 'sm-btn sm-btn-icon', title: 'تعديل', 'aria-label': `تعديل ${g.title}`,
+          onclick: () => openGroupEditor(g)
+        }, '✏️'),
+        h('button', {
+          type: 'button', class: 'sm-btn sm-btn-icon', title: 'نسخ', 'aria-label': `نسخ ${g.title}`,
+          onclick: () => duplicateGroup(g)
+        }, '📋'),
+        h('button', {
+          type: 'button', class: 'sm-btn sm-btn-icon', title: 'حذف', 'aria-label': `حذف ${g.title}`,
+          onclick: () => deleteCustomGroup(g)
+        }, '🗑️')
+      ]
+    })));
   }
 
-  if (resetBtn) {
-    resetBtn.addEventListener('click', () => {
-      if (confirm('هل تريد إعادة ضبط العداد للذكر الحالي؟')) {
+  function deleteCustomGroup(group) {
+    if (!confirm(`هل أنت متأكد من حذف مجموعة "${group.title}"؟`)) return;
+    state.customGroups = state.customGroups.filter((g) => g.id !== group.id);
+    saveCustomGroups();
+    if (state.activeGroupId === group.id) {
+      cancelPendingAdvance();
+      state.activeGroupId = DEFAULT_GROUP_ID;
+      state.activeDhikrIndex = 0;
+      state.currentCount = 0;
+      saveActiveState();
+    }
+    renderGroupsScreen();
+    showToast('تم حذف المجموعة');
+  }
+
+  function duplicateGroup(group) {
+    openGroupEditor({
+      title: `${group.title} (نسخة)`,
+      icon: group.icon,
+      items: group.items
+    }, { asNew: true });
+  }
+
+  // ==========================================
+  // RENDER: LIBRARY
+  // ==========================================
+  const searchIndex = new WeakMap();
+
+  function searchableText(item) {
+    if (!searchIndex.has(item)) {
+      searchIndex.set(item, normalizeArabic([item.title, item.text, item.category, item.virtue, item.transliteration].join(' ')));
+    }
+    return searchIndex.get(item);
+  }
+
+  function renderLibraryScreen() {
+    const query = normalizeArabic(dom.librarySearch.value);
+    const terms = query ? query.split(' ') : [];
+    const items = getFullLibrary().filter((item) => {
+      if (!terms.length) return true;
+      const hay = searchableText(item);
+      return terms.every((t) => hay.includes(t));
+    });
+
+    if (items.length === 0) {
+      dom.libraryList.replaceChildren(h('div', { class: 'empty-state' }, 'لا توجد نتائج مطابقة للبحث.'));
+      return;
+    }
+
+    dom.libraryList.replaceChildren(...items.map((item) => h('div', { class: 'library-item-card' },
+      h('div', { class: 'library-item-header' },
+        h('span', { class: 'dhikr-category-tag' }, item.category),
+        h('span', { class: 'library-item-target' }, `الهدف: ${fmt(item.defaultTarget || 33)}`)),
+      item.title ? h('div', { class: 'library-item-title' }, item.title) : null,
+      h('div', { class: 'library-item-text' }, item.text),
+      item.virtue ? h('div', { class: 'library-item-virtue' }, item.virtue) : null,
+      h('div', { class: 'library-item-actions' },
+        item.isCustom ? h('button', {
+          type: 'button',
+          class: 'sm-btn sm-btn-danger',
+          onclick: () => deleteLibraryItem(item)
+        }, 'حذف') : null,
+        h('button', {
+          type: 'button',
+          class: 'sm-btn sm-btn-gold',
+          onclick: () => selectGroup(LIB_PREFIX + item.id)
+        }, 'سبّح بهذا الذكر الآن')))));
+  }
+
+  function deleteLibraryItem(item) {
+    if (!confirm('حذف هذا الذكر من المكتبة؟ (سيبقى في أي مجموعة أضفته إليها)')) return;
+    state.userCustomAthkar = state.userCustomAthkar.filter((i) => i.id !== item.id);
+    saveUserCustomAthkar();
+    if (state.activeGroupId === LIB_PREFIX + item.id) {
+      state.activeGroupId = DEFAULT_GROUP_ID;
+      state.activeDhikrIndex = 0;
+      state.currentCount = 0;
+      saveActiveState();
+    }
+    renderLibraryScreen();
+    showToast('تم حذف الذكر');
+  }
+
+  dom.librarySearch.addEventListener('input', renderLibraryScreen);
+
+  // Add dhikr to library
+  $('btn-open-add-dhikr-modal').addEventListener('click', () => {
+    const categories = [...new Set(getFullLibrary().map((i) => i.category))];
+    dom.categorySuggestions.replaceChildren(...categories.map((c) => h('option', { value: c })));
+    openModal(dom.addDhikrModal, $('add-dhikr-text'));
+  });
+
+  dom.addDhikrForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const textInput = $('add-dhikr-text');
+    const text = textInput.value.trim();
+    if (!text) {
+      textInput.classList.add('is-invalid');
+      textInput.focus();
+      showToast('يرجى كتابة نص الذكر');
+      return;
+    }
+    textInput.classList.remove('is-invalid');
+
+    state.userCustomAthkar.unshift({
+      id: uid('custom_lib'),
+      text,
+      category: $('add-dhikr-category').value.trim() || 'أذكار',
+      virtue: $('add-dhikr-virtue').value.trim(),
+      defaultTarget: sanitizeTarget($('add-dhikr-target').value),
+      isCustom: true
+    });
+    saveUserCustomAthkar();
+
+    textInput.value = '';
+    $('add-dhikr-virtue').value = '';
+    closeModal(dom.addDhikrModal);
+    dom.librarySearch.value = '';
+    renderLibraryScreen();
+    showToast('تمت إضافة الذكر إلى المكتبة');
+  });
+
+  // ==========================================
+  // GROUP EDITOR
+  // ==========================================
+  function openGroupEditor(group = null, { asNew = false } = {}) {
+    const editor = state.editor;
+    editor.groupId = group && !asNew ? group.id : null;
+    editor.items = group
+      ? group.items.map((i) => {
+        const r = resolveItem(i);
+        return { id: r.id, text: r.text, target: r.target };
+      })
+      : [];
+    editor.filter = '';
+
+    dom.groupEditorTitle.textContent = editor.groupId ? `تعديل: ${group.title}` : 'إنشاء مجموعة أذكار مخصصة';
+    dom.groupNameInput.value = group ? group.title : '';
+    dom.groupNameInput.classList.remove('is-invalid');
+    dom.groupIconInput.value = (group && group.icon) || '📿';
+    dom.editorFilter.value = '';
+
+    renderGroupEditor();
+    openModal(dom.groupEditorModal, dom.groupNameInput);
+  }
+
+  function renderGroupEditor() {
+    const { items } = state.editor;
+    setText(dom.editorSelectedCount, fmt(items.length));
+
+    if (items.length === 0) {
+      dom.editorSelectedList.replaceChildren(h('div', { class: 'empty-state' }, 'لم تختر أي ذكر بعد. أضف من القائمة بالأسفل.'));
+    } else {
+      dom.editorSelectedList.replaceChildren(...items.map((item, index) => {
+        const display = resolveItem(item);
+        const targetInput = h('input', {
+          type: 'number',
+          class: 'target-input',
+          min: '1',
+          max: String(MAX_TARGET),
+          inputmode: 'numeric',
+          value: String(item.target),
+          'aria-label': 'الهدف'
+        });
+        targetInput.addEventListener('input', () => {
+          item.target = sanitizeTarget(targetInput.value, item.target);
+        });
+        targetInput.addEventListener('blur', () => { targetInput.value = String(item.target); });
+
+        return h('div', { class: 'editor-row' },
+          h('span', { class: 'editor-row-index' }, fmt(index + 1)),
+          h('span', { class: 'editor-row-text' }, display.title || display.text),
+          h('div', { class: 'editor-row-controls' },
+            h('button', {
+              type: 'button', class: 'reorder-btn', title: 'تحريك لأعلى', 'aria-label': 'تحريك لأعلى',
+              disabled: index === 0, onclick: () => moveEditorItem(index, -1)
+            }, '▲'),
+            h('button', {
+              type: 'button', class: 'reorder-btn', title: 'تحريك لأسفل', 'aria-label': 'تحريك لأسفل',
+              disabled: index === items.length - 1, onclick: () => moveEditorItem(index, 1)
+            }, '▼'),
+            targetInput,
+            h('button', {
+              type: 'button', class: 'reorder-btn reorder-btn--remove', title: 'إزالة', 'aria-label': 'إزالة',
+              onclick: () => { items.splice(index, 1); renderGroupEditor(); }
+            }, '✕')));
+      }));
+    }
+
+    renderEditorAvailable();
+  }
+
+  function renderEditorAvailable() {
+    const selectedIds = new Set(state.editor.items.map((i) => i.id));
+    const query = normalizeArabic(state.editor.filter);
+    const available = getFullLibrary().filter((item) =>
+      !selectedIds.has(item.id) && (!query || searchableText(item).includes(query)));
+
+    if (available.length === 0) {
+      dom.editorAvailableList.replaceChildren(h('div', { class: 'empty-state' },
+        query ? 'لا توجد نتائج.' : 'أضفت جميع أذكار المكتبة.'));
+      return;
+    }
+
+    dom.editorAvailableList.replaceChildren(...available.map((item) => h('div', { class: 'editor-row' },
+      h('span', { class: 'editor-row-text' }, item.title || item.text),
+      h('button', {
+        type: 'button',
+        class: 'add-btn',
+        'aria-label': `إضافة ${item.title || truncate(item.text, 30)}`,
+        onclick: () => {
+          state.editor.items.push({ id: item.id, text: item.text, target: item.defaultTarget || 33 });
+          renderGroupEditor();
+          dom.editorSelectedList.scrollTop = dom.editorSelectedList.scrollHeight;
+        }
+      }, '+ إضافة'))));
+  }
+
+  function moveEditorItem(index, delta) {
+    const items = state.editor.items;
+    const to = index + delta;
+    if (to < 0 || to >= items.length) return;
+    [items[index], items[to]] = [items[to], items[index]];
+    renderGroupEditor();
+  }
+
+  dom.editorFilter.addEventListener('input', () => {
+    state.editor.filter = dom.editorFilter.value;
+    renderEditorAvailable();
+  });
+
+  $('btn-apply-batch-target').addEventListener('click', () => {
+    if (state.editor.items.length === 0) {
+      showToast('اختر أذكاراً أولاً');
+      return;
+    }
+    const value = sanitizeTarget(dom.batchTargetInput.value, 100);
+    dom.batchTargetInput.value = String(value);
+    state.editor.items.forEach((item) => { item.target = value; });
+    renderGroupEditor();
+    showToast(`تم تطبيق الهدف ${fmt(value)} على جميع الأذكار`);
+  });
+
+  $('btn-create-group').addEventListener('click', () => openGroupEditor(null));
+
+  dom.groupEditorForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const title = dom.groupNameInput.value.trim();
+    if (!title) {
+      dom.groupNameInput.classList.add('is-invalid');
+      dom.groupNameInput.focus();
+      showToast('يرجى إدخال اسم المجموعة');
+      return;
+    }
+    dom.groupNameInput.classList.remove('is-invalid');
+    if (state.editor.items.length === 0) {
+      showToast('يرجى اختيار ذكر واحد على الأقل');
+      return;
+    }
+
+    const icon = firstGrapheme(dom.groupIconInput.value) || '📿';
+    const items = state.editor.items.map((i) => ({ id: i.id, text: i.text, target: sanitizeTarget(i.target) }));
+    const existing = state.editor.groupId && state.customGroups.find((g) => g.id === state.editor.groupId);
+
+    if (existing) {
+      Object.assign(existing, { title, icon, items });
+      if (existing.id === state.activeGroupId) {
+        cancelPendingAdvance();
+        state.activeDhikrIndex = Math.min(state.activeDhikrIndex, items.length - 1);
         state.currentCount = 0;
         saveActiveState();
-        renderCounterScreen();
       }
+    } else {
+      state.customGroups.push({ id: uid('custom'), title, icon, isPreset: false, items });
+    }
+
+    saveCustomGroups();
+    closeModal(dom.groupEditorModal);
+    renderGroupsScreen();
+    showToast(existing ? 'تم حفظ التعديلات' : 'تم إنشاء المجموعة');
+  });
+
+  // ==========================================
+  // TABS
+  // ==========================================
+  function switchTab(tabId) {
+    state.activeTab = tabId;
+    dom.navItems.forEach((item) => {
+      const active = item.dataset.tab === tabId;
+      item.classList.toggle('active', active);
+      if (active) item.setAttribute('aria-current', 'page');
+      else item.removeAttribute('aria-current');
     });
+    dom.tabContents.forEach((tab) => tab.classList.toggle('active', tab.id === tabId));
+    renderTab(tabId);
   }
 
-  // Library Search Filter
-  const searchInput = document.getElementById('library-search-input');
-  if (searchInput) {
-    searchInput.addEventListener('input', (e) => {
-      renderLibraryScreen(e.target.value.trim());
-    });
+  function renderTab(tabId) {
+    if (tabId === 'tab-counter') renderCounterScreen();
+    else if (tabId === 'tab-groups') renderGroupsScreen();
+    else if (tabId === 'tab-library') renderLibraryScreen();
+    else if (tabId === 'tab-stats') renderStatsScreen();
   }
 
-  // Open Add Dhikr Modal
-  const openAddDhikrBtn = document.getElementById('btn-open-add-dhikr-modal');
-  const closeAddDhikrBtn = document.getElementById('btn-close-add-dhikr');
-  const saveNewDhikrBtn = document.getElementById('btn-save-new-library-dhikr');
+  dom.navItems.forEach((item) => item.addEventListener('click', () => switchTab(item.dataset.tab)));
 
-  if (openAddDhikrBtn && addDhikrModal) {
-    openAddDhikrBtn.addEventListener('click', () => addDhikrModal.classList.add('active'));
-  }
-  if (closeAddDhikrBtn && addDhikrModal) {
-    closeAddDhikrBtn.addEventListener('click', () => addDhikrModal.classList.remove('active'));
-  }
-  if (saveNewDhikrBtn) {
-    saveNewDhikrBtn.addEventListener('click', () => {
-      const textInput = document.getElementById('add-dhikr-text');
-      const catInput = document.getElementById('add-dhikr-category');
-      const virtueInput = document.getElementById('add-dhikr-virtue');
-      const targetInput = document.getElementById('add-dhikr-target');
+  // ==========================================
+  // SETTINGS
+  // ==========================================
+  const settingsControls = {
+    vib: $('setting-vib-check'),
+    vibIntensity: $('setting-vib-intensity'),
+    snd: $('setting-snd-check'),
+    soundPreset: $('setting-sound-preset'),
+    completionPreset: $('setting-completion-preset'),
+    auto: $('setting-auto-check'),
+    wakeLock: $('setting-wakelock-check'),
+    numerals: $('setting-numerals')
+  };
 
-      const text = textInput ? textInput.value.trim() : '';
-      if (!text) {
-        alert('يرجى كتابة نص الذكر');
-        return;
-      }
-
-      const newDhikr = {
-        id: `custom_lib_${Date.now()}`,
-        text: text,
-        category: catInput ? catInput.value.trim() || 'أذكار' : 'أذكار',
-        virtue: virtueInput ? virtueInput.value.trim() || '' : '',
-        defaultTarget: parseInt(targetInput ? targetInput.value : '33', 10) || 33
-      };
-
-      state.userCustomAthkar.unshift(newDhikr);
-      saveUserCustomAthkar();
-
-      if (textInput) textInput.value = '';
-      if (virtueInput) virtueInput.value = '';
-
-      addDhikrModal.classList.remove('active');
-      renderLibraryScreen();
-    });
+  function syncSettingsControls() {
+    const c = settingsControls;
+    c.vib.checked = state.vibrationEnabled;
+    c.vibIntensity.value = state.vibrationIntensity;
+    c.vibIntensity.disabled = !state.vibrationEnabled;
+    c.snd.checked = state.soundEnabled;
+    c.soundPreset.value = state.soundPreset;
+    c.soundPreset.disabled = !state.soundEnabled;
+    c.completionPreset.value = state.completionSoundPreset;
+    c.completionPreset.disabled = !state.soundEnabled;
+    c.auto.checked = state.autoAdvance;
+    c.wakeLock.checked = state.keepAwake;
+    c.numerals.value = state.numerals;
+    applyTheme(state.theme);
   }
 
-  // Settings Modal & Options
-  const openSettingsBtn = document.getElementById('btn-open-settings');
-  const closeSettingsBtn = document.getElementById('btn-close-settings');
-  if (openSettingsBtn && settingsModal) {
-    openSettingsBtn.addEventListener('click', () => settingsModal.classList.add('active'));
-  }
-  if (closeSettingsBtn && settingsModal) {
-    closeSettingsBtn.addEventListener('click', () => settingsModal.classList.remove('active'));
-  }
+  $('btn-open-settings').addEventListener('click', () => {
+    syncSettingsControls();
+    openModal(dom.settingsModal);
+  });
 
-  // Theme Buttons
-  document.querySelectorAll('.theme-pill-btn').forEach(btn => {
+  document.querySelectorAll('.theme-pill-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       applyTheme(btn.dataset.theme);
+      saveSettings();
     });
   });
 
-  // Settings Form Binding
-  const setVibCheck = document.getElementById('setting-vib-check');
-  const setVibIntensity = document.getElementById('setting-vib-intensity');
-  const setSndCheck = document.getElementById('setting-snd-check');
-  const setSoundPreset = document.getElementById('setting-sound-preset');
-  const setCompletionPreset = document.getElementById('setting-completion-preset');
-  const setAutoCheck = document.getElementById('setting-auto-check');
-
-  if (setVibCheck) {
-    setVibCheck.checked = state.vibrationEnabled;
-    setVibCheck.addEventListener('change', (e) => {
-      state.vibrationEnabled = e.target.checked;
+  function bindSetting(control, event, apply) {
+    control.addEventListener(event, () => {
+      apply(control);
       saveSettings();
-      renderCounterScreen();
-    });
-  }
-  if (setVibIntensity) {
-    setVibIntensity.value = state.vibrationIntensity;
-    setVibIntensity.addEventListener('change', (e) => {
-      state.vibrationIntensity = e.target.value;
-      saveSettings();
-      triggerHaptic();
-    });
-  }
-  if (setSndCheck) {
-    setSndCheck.checked = state.soundEnabled;
-    setSndCheck.addEventListener('change', (e) => {
-      state.soundEnabled = e.target.checked;
-      saveSettings();
-      renderCounterScreen();
-    });
-  }
-  if (setSoundPreset) {
-    setSoundPreset.value = state.soundPreset;
-    setSoundPreset.addEventListener('change', (e) => {
-      state.soundPreset = e.target.value;
-      saveSettings();
-      playClickSound();
-    });
-  }
-  if (setCompletionPreset) {
-    setCompletionPreset.value = state.completionSoundPreset;
-    setCompletionPreset.addEventListener('change', (e) => {
-      state.completionSoundPreset = e.target.value;
-      saveSettings();
-      playCompletionChime();
-    });
-  }
-  if (setAutoCheck) {
-    setAutoCheck.checked = state.autoAdvance;
-    setAutoCheck.addEventListener('change', (e) => {
-      state.autoAdvance = e.target.checked;
-      saveSettings();
+      syncSettingsControls();
       renderCounterScreen();
     });
   }
 
-  // Celebration Modal Close
-  const closeCelebrationBtn = document.getElementById('btn-close-celebration');
-  const nextDhikrBtn = document.getElementById('btn-next-dhikr');
-  if (closeCelebrationBtn && celebrationModal) {
-    closeCelebrationBtn.addEventListener('click', () => celebrationModal.classList.remove('active'));
-  }
-  if (nextDhikrBtn && celebrationModal) {
-    nextDhikrBtn.addEventListener('click', () => {
-      celebrationModal.classList.remove('active');
-      const group = getActiveGroup();
-      if (state.activeDhikrIndex < group.items.length - 1) {
-        state.activeDhikrIndex += 1;
-      } else {
-        state.activeDhikrIndex = 0;
-      }
-      state.currentCount = 0;
-      saveActiveState();
-      renderCounterScreen();
+  bindSetting(settingsControls.vib, 'change', (c) => {
+    state.vibrationEnabled = c.checked;
+    triggerHaptic();
+  });
+  bindSetting(settingsControls.vibIntensity, 'change', (c) => {
+    state.vibrationIntensity = oneOf(c.value, VIB_INTENSITIES, 'medium');
+    triggerHaptic();
+  });
+  bindSetting(settingsControls.snd, 'change', (c) => {
+    state.soundEnabled = c.checked;
+    playClickSound();
+  });
+  bindSetting(settingsControls.soundPreset, 'change', (c) => {
+    state.soundPreset = oneOf(c.value, CLICK_SOUNDS, 'wood');
+    playClickSound();
+  });
+  bindSetting(settingsControls.completionPreset, 'change', (c) => {
+    state.completionSoundPreset = oneOf(c.value, COMPLETION_SOUNDS, 'bell');
+    playCompletionChime();
+  });
+  bindSetting(settingsControls.auto, 'change', (c) => {
+    state.autoAdvance = c.checked;
+  });
+  bindSetting(settingsControls.wakeLock, 'change', (c) => {
+    if (c.checked && !('wakeLock' in navigator)) {
+      c.checked = false;
+      showToast('خاصية إبقاء الشاشة مضاءة غير مدعومة في هذا المتصفح');
+    }
+    state.keepAwake = c.checked;
+    updateWakeLock();
+  });
+  bindSetting(settingsControls.numerals, 'change', (c) => {
+    state.numerals = oneOf(c.value, NUMERALS, 'latn');
+    updateFormatters();
+    renderFreeModePillLabels();
+    renderTab(state.activeTab);
+  });
+
+  // ==========================================
+  // BACKUP: EXPORT / IMPORT / RESET
+  // ==========================================
+  const BACKUP_KEYS = Object.values(KEYS);
+
+  $('btn-export-data').addEventListener('click', () => {
+    const data = {};
+    BACKUP_KEYS.forEach((key) => {
+      const value = storage.get(key);
+      if (value !== null) data[key] = value;
     });
-  }
+    const payload = { app: 'subha', schema: SCHEMA_VERSION, exportedAt: new Date().toISOString(), data };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = h('a', { href: url, download: `subha-backup-${dateKey()}.json` });
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast('تم تصدير نسخة احتياطية');
+  });
 
-  // Custom Group Creation / Editing Form Save
-  const btnCreateGroup = document.getElementById('btn-create-group');
-  const btnSaveGroup = document.getElementById('btn-save-group-modal');
-  const btnCloseGroupEditor = document.getElementById('btn-close-group-editor');
+  const importInput = $('import-file-input');
+  $('btn-import-data').addEventListener('click', () => importInput.click());
 
-  if (btnCreateGroup && groupEditorModal) {
-    btnCreateGroup.addEventListener('click', () => {
-      openGroupEditor(null);
-    });
-  }
-
-  if (btnCloseGroupEditor && groupEditorModal) {
-    btnCloseGroupEditor.addEventListener('click', () => groupEditorModal.classList.remove('active'));
-  }
-
-  if (btnSaveGroup) {
-    btnSaveGroup.addEventListener('click', () => {
-      const titleInput = document.getElementById('custom-group-name');
-      const iconInput = document.getElementById('custom-group-icon');
-      const title = titleInput ? titleInput.value.trim() : '';
-      const icon = iconInput ? iconInput.value.trim() : '📿';
-
-      if (!title) {
-        alert('يرجى إدخال اسم المجموعة المخصصة');
-        return;
-      }
-
-      if (state.editingGroupItems.length === 0) {
-        alert('يرجى اختيار ذكر واحد على الأقل للمجموعة');
-        return;
-      }
-
-      // Sync individual targets from UI inputs
-      const finalItems = state.editingGroupItems.map(item => {
-        const tgtInput = document.getElementById(`target_${item.id}`);
-        return {
-          ...item,
-          target: parseInt(tgtInput ? tgtInput.value : item.target, 10) || 33
-        };
+  importInput.addEventListener('change', async () => {
+    const file = importInput.files && importInput.files[0];
+    importInput.value = '';
+    if (!file) return;
+    try {
+      const payload = JSON.parse(await file.text());
+      if (!payload || payload.app !== 'subha' || typeof payload.data !== 'object') throw new Error('invalid');
+      if (!confirm('سيتم استبدال بياناتك الحالية بالنسخة الاحتياطية. متابعة؟')) return;
+      BACKUP_KEYS.forEach((key) => storage.remove(key));
+      Object.entries(payload.data).forEach(([key, value]) => {
+        if (BACKUP_KEYS.includes(key) && typeof value === 'string') storage.set(key, value);
       });
+      if (!payload.data[KEYS.schema]) storage.set(KEYS.schema, 1);
+      location.reload();
+    } catch (e) {
+      showToast('ملف النسخة الاحتياطية غير صالح');
+    }
+  });
 
-      if (state.editingGroupId) {
-        // Update existing custom group
-        const existingIdx = state.customGroups.findIndex(g => g.id === state.editingGroupId);
-        if (existingIdx !== -1) {
-          state.customGroups[existingIdx].title = title;
-          state.customGroups[existingIdx].icon = icon;
-          state.customGroups[existingIdx].items = finalItems;
-          state.customGroups[existingIdx].description = `${finalItems.length} أذكار مخصصة`;
-        }
-      } else {
-        // Save new group
-        const newGroup = {
-          id: `custom_${Date.now()}`,
-          title: title,
-          icon: icon || '📿',
-          description: `${finalItems.length} أذكار مخصصة`,
-          isPreset: false,
-          items: finalItems
-        };
-        state.customGroups.push(newGroup);
-      }
+  $('btn-reset-stats').addEventListener('click', () => {
+    if (!confirm('سيتم مسح جميع الإحصائيات (اليوم، المجموع، المواظبة). متابعة؟')) return;
+    state.history = {};
+    state.totalCount = 0;
+    state.streak = 0;
+    state.bestStreak = 0;
+    state.lastCountDate = null;
+    saveStats();
+    renderStatsScreen();
+    showToast('تم مسح الإحصائيات');
+  });
 
-      saveCustomGroups();
-      if (titleInput) titleInput.value = '';
-      groupEditorModal.classList.remove('active');
-      renderGroupsScreen();
-    });
-  }
+  // ==========================================
+  // PWA: INSTALL + SERVICE WORKER
+  // ==========================================
+  const isStandalone = () =>
+    (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  const isIOS = () =>
+    /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
-  // PWA Install Prompt handling
-  const pwaInstallBanner = document.getElementById('pwa-install-banner');
-  const btnBannerInstall = document.getElementById('btn-banner-install');
+  if (!isStandalone()) dom.pwaBanner.hidden = false;
 
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     state.deferredInstallPrompt = e;
-    if (pwaInstallBanner) pwaInstallBanner.style.display = 'flex';
+    dom.pwaBanner.hidden = false;
   });
 
-  if (btnBannerInstall) {
-    btnBannerInstall.addEventListener('click', async () => {
-      if (state.deferredInstallPrompt) {
-        state.deferredInstallPrompt.prompt();
-        const { outcome } = await state.deferredInstallPrompt.userChoice;
-        if (outcome === 'accepted') {
-          if (pwaInstallBanner) pwaInstallBanner.style.display = 'none';
-        }
-        state.deferredInstallPrompt = null;
-      } else {
-        alert('لتثبيت السبحة على هاتفك للأندرويد:\n1. اضغط على قائمة الخيارات (⋮) في أعلى المتصفح.\n2. اختر "التثبيت في الشاشة الرئيسية" أو "Install App".');
-      }
+  window.addEventListener('appinstalled', () => {
+    dom.pwaBanner.hidden = true;
+    state.deferredInstallPrompt = null;
+    showToast('تم تثبيت التطبيق بنجاح');
+  });
+
+  $('btn-banner-install').addEventListener('click', async () => {
+    const prompt = state.deferredInstallPrompt;
+    if (prompt) {
+      prompt.prompt();
+      const { outcome } = await prompt.userChoice;
+      if (outcome === 'accepted') dom.pwaBanner.hidden = true;
+      state.deferredInstallPrompt = null;
+    } else if (isIOS()) {
+      showToast('من زر المشاركة ⬆️ في Safari اختر «إضافة إلى الشاشة الرئيسية»', 6000);
+    } else {
+      showToast('من قائمة المتصفح ⋮ اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»', 6000);
+    }
+  });
+
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    window.addEventListener('load', () => {
+      // Only announce updates when an older worker was already in control (not on first install).
+      const hadController = Boolean(navigator.serviceWorker.controller);
+      navigator.serviceWorker.register('sw.js').then((reg) => {
+        reg.addEventListener('updatefound', () => {
+          const worker = reg.installing;
+          if (!worker) return;
+          worker.addEventListener('statechange', () => {
+            if (worker.state === 'activated' && hadController) {
+              showToast('تم تحديث التطبيق، أعد فتحه لتطبيق التحديث', 4000);
+            }
+          });
+        });
+      }).catch((err) => console.warn('SW registration failed:', err));
     });
   }
 
-  // Initialize Default View
+  // ==========================================
+  // LIFECYCLE
+  // ==========================================
+  document.addEventListener('visibilitychange', () => {
+    updateWakeLock();
+    // Re-render on return so "today" rolls over correctly after midnight.
+    if (document.visibilityState === 'visible') renderTab(state.activeTab);
+  });
+
+  // Deep links (used by manifest shortcuts): ?action=free or ?group=<id>
+  function handleLaunchParams() {
+    const params = new URLSearchParams(location.search);
+    const groupId = params.get('action') === 'free' ? FREE_MODE_ID : params.get('group');
+    if (groupId && getGroup(groupId)) selectGroup(groupId);
+    if (params.toString() && history.replaceState) {
+      history.replaceState(null, '', location.pathname);
+    }
+  }
+
+  // ==========================================
+  // BOOT
+  // ==========================================
+  applyTheme(state.theme);
+  renderFreeModePillLabels();
+  handleLaunchParams();
   renderCounterScreen();
-});
+  updateWakeLock();
+})();

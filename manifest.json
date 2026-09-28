@@ -1,26 +1,57 @@
 {
-  "name": "السبحة الإلكترونية - أذكار وتسابيح",
+  "id": "./",
+  "name": "السبحة الرقمية - أذكار وتسابيح",
   "short_name": "السبحة",
-  "description": "تطبيق السبحة الإلكترونية الحديث للأندرويد، اهتزاز وتنبيهات مع كل تسبيحة، ومجموعات أذكار جاهزة ومخصصة.",
-  "start_url": "./index.html",
+  "description": "سبحة إلكترونية حديثة تعمل بدون إنترنت: اهتزاز وصوت مع كل تسبيحة، أذكار جاهزة ومجموعات مخصصة، وإحصائيات يومية.",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#022c22",
   "theme_color": "#064e3b",
   "orientation": "portrait",
   "dir": "rtl",
   "lang": "ar",
+  "categories": ["lifestyle", "utilities"],
   "icons": [
     {
-      "src": "./icons/icon-192.png",
+      "src": "icons/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
-      "src": "./icons/icon-512.png",
+      "src": "icons/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "السبحة الحرة",
+      "url": "./?action=free",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "أذكار الصباح",
+      "url": "./?group=preset_morning",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "أذكار المساء",
+      "url": "./?group=preset_evening",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "أذكار دبر الصلاة",
+      "url": "./?group=preset_post_prayer",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     }
   ]
 }
