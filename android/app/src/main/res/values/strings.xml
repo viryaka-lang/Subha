@@ -1,0 +1,210 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- App -->
+    <string name="app_name">السبحة</string>
+    <string name="app_title">السبحة الرقمية</string>
+    <string name="app_version">السبحة الرقمية - الإصدار %1$s</string>
+    <string name="settings">الإعدادات</string>
+
+    <!-- Launcher shortcuts -->
+    <string name="shortcut_free">السبحة الحرة</string>
+    <string name="shortcut_morning">أذكار الصباح</string>
+    <string name="shortcut_evening">أذكار المساء</string>
+    <string name="shortcut_post_prayer">أذكار دبر الصلاة</string>
+
+    <!-- Tabs -->
+    <string name="tab_counter">السبحة</string>
+    <string name="tab_groups">المجموعات</string>
+    <string name="tab_library">المكتبة</string>
+    <string name="tab_stats">الإحصائيات</string>
+
+    <!-- Common actions -->
+    <string name="cancel">إلغاء</string>
+    <string name="close">إغلاق</string>
+    <string name="delete">حذف</string>
+    <string name="copy">نسخ</string>
+    <string name="add">إضافة</string>
+    <string name="apply">تطبيق</string>
+    <string name="remove">إزالة</string>
+    <string name="reset">تصفير</string>
+    <string name="clear">مسح</string>
+    <string name="undo">تراجع</string>
+    <string name="expand">عرض المزيد</string>
+    <string name="collapse">عرض أقل</string>
+    <string name="change">تغيير</string>
+    <string name="export">تصدير</string>
+    <string name="import_action">استيراد</string>
+    <string name="move_up">تحريك لأعلى</string>
+    <string name="move_down">تحريك لأسفل</string>
+    <string name="edit_named">تعديل %1$s</string>
+    <string name="copy_named">نسخ %1$s</string>
+    <string name="delete_named">حذف %1$s</string>
+
+    <!-- Counter -->
+    <string name="free_mode">السبحة الحرة</string>
+    <string name="free_mode_sub">تسبيح حر ومفتوح</string>
+    <string name="free_mode_desc">تسبيح مفتوح أو بهدف محدد دون التقيّد بنص معين</string>
+    <string name="library_single_title">ذكر من المكتبة</string>
+    <string name="item_of">الذكر %1$s من %2$s</string>
+    <string name="single_item">ذكر واحد</string>
+    <string name="target_label">الهدف:</string>
+    <string name="target_value">الهدف: %1$s</string>
+    <string name="open_target">مفتوح ∞</string>
+    <string name="open_target_label">هدف مفتوح ∞</string>
+    <string name="tap_ring_hint">اضغط على الحلقة للتسبيح</string>
+    <string name="ring_label">اضغط للتسبيح. العدد %1$s</string>
+    <string name="prev_dhikr">الذكر السابق</string>
+    <string name="next_dhikr">الذكر التالي</string>
+    <string name="focus_mode">وضع التركيز</string>
+    <string name="focus_hint">اضغط في أي مكان للتسبيح · اسحب للأسفل للتراجع</string>
+    <string name="exit_focus">الخروج من وضع التركيز</string>
+    <string name="reading_mark">قرأتها</string>
+    <string name="reading_done">تمّت القراءة</string>
+    <string name="reading_progress">%1$s من %2$s</string>
+
+    <!-- Celebration -->
+    <string name="celebrate_free_title">أتممت %1$s تسبيحة</string>
+    <string name="celebrate_free_sub">تقبل الله منك، يمكنك متابعة العد أو بدء دورة جديدة</string>
+    <string name="celebrate_new_round">دورة جديدة ↺</string>
+    <string name="celebrate_group_title">مبارك! أتممت %1$s</string>
+    <string name="celebrate_item_title">أتممت: %1$s</string>
+    <string name="celebrate_group_sub">تقبل الله طاعتك وجعلها في ميزان حسناتك</string>
+    <string name="celebrate_restart">إعادة من البداية ↺</string>
+    <string name="celebrate_item_sub">واصل بالذكر التالي</string>
+    <string name="celebrate_next">الذكر التالي ←</string>
+
+    <!-- Groups -->
+    <string name="start_now">ابدأ الآن ←</string>
+    <string name="preset_groups">المجموعات الجاهزة</string>
+    <string name="custom_groups">مجموعاتك المخصصة</string>
+    <string name="create_group">إنشاء مجموعة</string>
+    <string name="custom_groups_empty">لا توجد مجموعات مخصصة بعد. أنشئ مجموعتك الخاصة أو انسخ إحدى المجموعات الجاهزة وعدّلها.</string>
+    <string name="copy_suffix">(نسخة)</string>
+    <string name="done_today">أُتمّت اليوم</string>
+    <string name="resume_at">متابعة من الذكر %1$s من %2$s</string>
+    <string name="athkar_one">ذكر واحد</string>
+    <string name="athkar_two">ذكران</string>
+    <string name="athkar_few">%1$s أذكار</string>
+    <string name="athkar_many">%1$s ذكراً</string>
+
+    <!-- Group editor -->
+    <string name="create_group_title">إنشاء مجموعة أذكار مخصصة</string>
+    <string name="edit_group_title">تعديل: %1$s</string>
+    <string name="field_group_name">اسم المجموعة:</string>
+    <string name="field_group_name_hint">مثال: وردي بعد الفجر</string>
+    <string name="field_icon">الأيقونة:</string>
+    <string name="batch_target_label">تطبيق هدف موحّد على كل الأذكار المختارة:</string>
+    <string name="selected_athkar">الأذكار المختارة بالترتيب (%1$s):</string>
+    <string name="selected_empty">لم تختر أي ذكر بعد. أضف من القائمة بالأسفل.</string>
+    <string name="add_from_library">أضف من المكتبة:</string>
+    <string name="filter_hint">تصفية...</string>
+    <string name="no_results_short">لا توجد نتائج.</string>
+    <string name="all_added">أضفت جميع أذكار المكتبة.</string>
+    <string name="save_group">حفظ المجموعة</string>
+
+    <!-- Library -->
+    <string name="library_title">مكتبة الأذكار</string>
+    <string name="add_dhikr">إضافة ذكر</string>
+    <string name="search_placeholder">ابحث عن ذكر، فضل، أو تصنيف...</string>
+    <string name="no_results">لا توجد نتائج مطابقة للبحث.</string>
+    <string name="count_this_now">سبّح بهذا الذكر الآن</string>
+    <string name="add_dhikr_title">إضافة ذكر جديد للمكتبة</string>
+    <string name="field_dhikr_text">نص الذكر:</string>
+    <string name="field_dhikr_text_hint">مثال: اللهم إني أسألك الفردوس الأعلى</string>
+    <string name="field_category">التصنيف:</string>
+    <string name="field_category_hint">تسبيح / استغفار / دعاء / تحصين</string>
+    <string name="default_category">دعاء</string>
+    <string name="field_virtue">فضل الذكر (اختياري):</string>
+    <string name="field_virtue_hint">الفضل أو الأثر الوارد في الذكر</string>
+    <string name="field_default_target">الهدف الافتراضي:</string>
+    <string name="save_add_library">حفظ وإضافة للمكتبة</string>
+
+    <!-- Stats -->
+    <string name="stats_title">إحصائيات التسبيح والورد</string>
+    <string name="stat_today">تسبيحات اليوم</string>
+    <string name="stat_total">المجموع الكلي</string>
+    <string name="stat_streak">أيام المواظبة المتتالية</string>
+    <string name="stat_best">أطول مواظبة</string>
+    <string name="last_7_days">آخر 7 أيام</string>
+    <string name="chart_a11y">تسبيحات آخر سبعة أيام: %1$s</string>
+    <string name="today">اليوم</string>
+    <string name="day_mon">إثنين</string>
+    <string name="day_tue">ثلاثاء</string>
+    <string name="day_wed">أربعاء</string>
+    <string name="day_thu">خميس</string>
+    <string name="day_fri">جمعة</string>
+    <string name="day_sat">سبت</string>
+    <string name="day_sun">أحد</string>
+
+    <!-- Settings -->
+    <string name="settings_title">الإعدادات والتخصيص</string>
+    <string name="setting_theme">المظهر ونسق الألوان:</string>
+    <string name="setting_text_size">حجم نص الذكر:</string>
+    <string name="setting_numerals">شكل الأرقام:</string>
+    <string name="setting_vibration">الاهتزاز مع كل تسبيحة</string>
+    <string name="setting_vibration_strength">شدة الاهتزاز:</string>
+    <string name="setting_sound">الصوت مع كل تسبيحة</string>
+    <string name="setting_sound_note">لا يُسمع الصوت حين يكون الهاتف على الصامت أو الاهتزاز</string>
+    <string name="setting_click_sound">صوت النقرة:</string>
+    <string name="setting_completion_sound">نغمة إتمام الذكر:</string>
+    <string name="setting_auto_advance">الانتقال التلقائي للذكر التالي</string>
+    <string name="setting_reading_mode">وضع القراءة للأذكار الطويلة</string>
+    <string name="setting_reading_mode_note">آية الكرسي والسور والأذكار الطويلة تُعرض كاملة مع زر «قرأتها»</string>
+    <string name="setting_keep_awake">إبقاء الشاشة مضاءة أثناء التسبيح</string>
+    <string name="setting_volume_keys">التسبيح بأزرار الصوت</string>
+    <string name="setting_volume_keys_note">رفع الصوت: تسبيحة · خفض الصوت: تراجع</string>
+    <string name="setting_backup">النسخ الاحتياطي:</string>
+    <string name="reset_stats">مسح الإحصائيات</string>
+
+    <string name="theme_system">تلقائي</string>
+    <string name="theme_emerald">زمردي</string>
+    <string name="theme_midnight">ليلي</string>
+    <string name="theme_sapphire">ياقوتي</string>
+    <string name="theme_amber">صحراء</string>
+    <string name="theme_light">فاتح</string>
+    <string name="text_small">صغير</string>
+    <string name="text_medium">متوسط</string>
+    <string name="text_large">كبير</string>
+    <string name="text_xlarge">كبير جداً</string>
+    <string name="numerals_latn">أرقام عربية 123</string>
+    <string name="numerals_arab">أرقام مشرقية ١٢٣</string>
+    <string name="vib_light">خفيف</string>
+    <string name="vib_medium">متوسط</string>
+    <string name="vib_strong">قوي</string>
+    <string name="vib_double">نبضة مزدوجة</string>
+    <string name="click_wood">نقرة خشب</string>
+    <string name="click_crystal">نقرة بلورية</string>
+    <string name="click_metal">خرز معدني</string>
+    <string name="click_beep">صافرة رقمية</string>
+    <string name="done_bell">جرس ذهبي</string>
+    <string name="done_fanfare">نغمة إنجاز</string>
+    <string name="done_harp">قيثارة</string>
+    <string name="done_bowl">وعاء الطمأنينة</string>
+    <string name="done_knock">طرقة مزدوجة</string>
+    <string name="done_silent">صامت</string>
+
+    <!-- Confirmations -->
+    <string name="confirm_reset_counter">هل تريد إعادة ضبط العداد للذكر الحالي؟</string>
+    <string name="confirm_delete_group">هل أنت متأكد من حذف مجموعة «%1$s»؟</string>
+    <string name="confirm_delete_dhikr">حذف هذا الذكر من المكتبة؟ (سيبقى في أي مجموعة أضفته إليها)</string>
+    <string name="confirm_import">سيتم استبدال بياناتك الحالية بالنسخة الاحتياطية. متابعة؟</string>
+    <string name="confirm_reset_stats">سيتم مسح جميع الإحصائيات (اليوم، المجموع، المواظبة). متابعة؟</string>
+
+    <!-- Toasts -->
+    <string name="toast_group_deleted">تم حذف المجموعة</string>
+    <string name="toast_group_name_required">يرجى إدخال اسم المجموعة</string>
+    <string name="toast_group_items_required">يرجى اختيار ذكر واحد على الأقل</string>
+    <string name="toast_group_saved">تم حفظ التعديلات</string>
+    <string name="toast_group_created">تم إنشاء المجموعة</string>
+    <string name="toast_pick_first">اختر أذكاراً أولاً</string>
+    <string name="toast_batch_applied">تم تطبيق الهدف %1$s على جميع الأذكار</string>
+    <string name="toast_dhikr_text_required">يرجى كتابة نص الذكر</string>
+    <string name="toast_dhikr_added">تمت إضافة الذكر إلى المكتبة</string>
+    <string name="toast_dhikr_deleted">تم حذف الذكر</string>
+    <string name="toast_phone_silent">الهاتف على الوضع الصامت، لن يُسمع الصوت</string>
+    <string name="toast_backup_invalid">ملف النسخة الاحتياطية غير صالح</string>
+    <string name="toast_backup_imported">تم استيراد النسخة الاحتياطية</string>
+    <string name="toast_stats_cleared">تم مسح الإحصائيات</string>
+    <string name="toast_exported">تم تصدير نسخة احتياطية</string>
+    <string name="toast_export_failed">تعذّر حفظ الملف</string>
+</resources>

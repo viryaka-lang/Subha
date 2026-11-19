@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="free" android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_free">
+        <intent android:action="android.intent.action.VIEW"
+            android:targetPackage="com.viryaka.subha"
+            android:targetClass="com.subha.app.MainActivity"
+            android:data="subha://free" />
+    </shortcut>
+    <shortcut android:shortcutId="morning" android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_morning">
+        <intent android:action="android.intent.action.VIEW"
+            android:targetPackage="com.viryaka.subha"
+            android:targetClass="com.subha.app.MainActivity"
+            android:data="subha://group/preset_morning" />
+    </shortcut>
+    <shortcut android:shortcutId="evening" android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_evening">
+        <intent android:action="android.intent.action.VIEW"
+            android:targetPackage="com.viryaka.subha"
+            android:targetClass="com.subha.app.MainActivity"
+            android:data="subha://group/preset_evening" />
+    </shortcut>
+    <shortcut android:shortcutId="post_prayer" android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_post_prayer">
+        <intent android:action="android.intent.action.VIEW"
+            android:targetPackage="com.viryaka.subha"
+            android:targetClass="com.subha.app.MainActivity"
+            android:data="subha://group/preset_post_prayer" />
+    </shortcut>
+</shortcuts>
