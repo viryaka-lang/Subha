@@ -1,7 +1,8 @@
 name: Android trial build
 
 # Tests the Android app and builds the trial APK, which installs next to the real app.
-# It publishes and releases nothing.
+# The APK goes to the claude/voice-counting-apk branch, so a phone can download it without signing in.
+# It releases nothing and leaves the published site alone.
 on:
   push:
     branches: ["claude/voice-counting"]
@@ -9,7 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -30,6 +31,12 @@ jobs:
           name: subha-trial-apk
           path: android/app/build/outputs/apk/trial/*.apk
           if-no-files-found: error
+      - name: Put the APK where a phone can download it
+        run: |
+          mkdir ../apk && cp android/app/build/outputs/apk/trial/*.apk ../apk/subha-trial.apk && cd ../apk
+          git init -q && git config user.name github-actions && git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add . && git commit -qm "Trial APK of ${{ github.sha }}"
+          git push -qf https://x-access-token:${{ github.token }}@github.com/${{ github.repository }} HEAD:refs/heads/claude/voice-counting-apk
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

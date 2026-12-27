@@ -69,6 +69,7 @@
     <string name="voice_adjust">ضبط</string>
     <string name="voice_teach_title">علّمني صوتك</string>
     <string name="voice_teach_intro">مرة واحدة لكل ذكر: قله ثلاث مرات متفرّقة، ثم خمس مرات متتالية، وبعدها أعدّ معك وأنت تسبّح.</string>
+    <string name="voice_free_phrase">الذكر الذي تختاره أنت</string>
     <string name="voice_privacy">صوتك يبقى داخل هاتفك، ولا يُسجَّل ولا يُرسَل.</string>
     <string name="voice_start">ابدأ</string>
     <string name="voice_say_once">قله مرة واحدة ثم اسكت</string>

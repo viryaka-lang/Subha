@@ -105,7 +105,8 @@ private fun VoiceDialog(vm: SubhaViewModel, onClose: () -> Unit, content: @Compo
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                vm.activeItem.text,
+                // Free mode has no text of its own: it counts whatever phrase it is taught.
+                if (vm.activeGroup.isFreeMode) stringResource(R.string.voice_free_phrase) else vm.activeItem.text,
                 Modifier
                     .fillMaxWidth()
                     .heightIn(max = 130.dp)
