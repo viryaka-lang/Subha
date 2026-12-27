@@ -1,0 +1,37 @@
+name: Android trial build
+
+# Tests the Android app and builds the trial APK, which installs next to the real app.
+# It publishes and releases nothing.
+on:
+  push:
+    branches: ["claude/voice-counting"]
+    paths: ["android/**", ".github/workflows/android-trial.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Unit tests and trial APK
+        working-directory: android
+        run: sh ./gradlew --no-daemon testDebugUnitTest assembleTrial
+      - uses: actions/upload-artifact@v4
+        with:
+          name: subha-trial-apk
+          path: android/app/build/outputs/apk/trial/*.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: reports
+          path: android/app/build/reports
