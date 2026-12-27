@@ -68,7 +68,7 @@ import kotlin.math.abs
 
 /**
  * Distraction-free counting: tap anywhere to count, swipe down to undo.
- * Hides the system bars, dims the UI and keeps the screen on.
+ * Hides the system bars and dims the UI (AppContent keeps the screen on).
  */
 @Composable
 fun FocusOverlay(vm: SubhaViewModel) {
@@ -82,7 +82,7 @@ fun FocusOverlay(vm: SubhaViewModel) {
 
     BackHandler { vm.setFocus(false) }
 
-    // Immersive: hide status & navigation bars, keep the screen on.
+    // Immersive: hide status & navigation bars.
     val activity = LocalActivity.current
     val view = LocalView.current
     DisposableEffect(Unit) {
@@ -90,11 +90,8 @@ fun FocusOverlay(vm: SubhaViewModel) {
         val controller = window?.let { WindowCompat.getInsetsController(it, view) }
         controller?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         controller?.hide(WindowInsetsCompat.Type.systemBars())
-        val wasOn = view.keepScreenOn
-        view.keepScreenOn = true
         onDispose {
             controller?.show(WindowInsetsCompat.Type.systemBars())
-            view.keepScreenOn = wasOn
         }
     }
 
@@ -105,6 +102,13 @@ fun FocusOverlay(vm: SubhaViewModel) {
     }
 
     val pulse = remember { Animatable(1f) }
+    val firstHit = remember { vm.voice.hits }
+    LaunchedEffect(vm.voice.hits) {
+        if (vm.voice.hits != firstHit) {
+            pulse.snapTo(1.06f)
+            pulse.animateTo(1f, tween(160))
+        }
+    }
     val onCount by rememberUpdatedState {
         if (vm.increment()) scope.launch {
             pulse.snapTo(1.06f)
@@ -210,6 +214,15 @@ fun FocusOverlay(vm: SubhaViewModel) {
                 color = Color.White.copy(alpha = 0.6f), fontFamily = Tajawal, fontSize = 14.sp, textAlign = TextAlign.Center
             )
         }
+
+        if (vm.voice.isOn && !showHint) VoiceHint(
+            vm,
+            Modifier
+                .align(Alignment.BottomCenter)
+                .safeDrawingPadding()
+                .padding(bottom = 40.dp),
+            color = Color.White.copy(alpha = 0.5f)
+        )
 
         IconCircleButton(
             Icons.Filled.Close,

@@ -62,6 +62,31 @@
     <string name="reading_done">تمّت القراءة</string>
     <string name="reading_progress">%1$s من %2$s</string>
 
+    <!-- Counting by voice -->
+    <string name="voice">بالصوت</string>
+    <string name="voice_stop">إيقاف الاستماع</string>
+    <string name="voice_listening">أسمعك… سبّح بصوتك</string>
+    <string name="voice_adjust">ضبط</string>
+    <string name="voice_teach_title">علّمني صوتك</string>
+    <string name="voice_teach_intro">مرة واحدة لكل ذكر: قله ثلاث مرات متفرّقة، ثم خمس مرات متتالية، وبعدها أعدّ معك وأنت تسبّح.</string>
+    <string name="voice_privacy">صوتك يبقى داخل هاتفك، ولا يُسجَّل ولا يُرسَل.</string>
+    <string name="voice_start">ابدأ</string>
+    <string name="voice_say_once">قله مرة واحدة ثم اسكت</string>
+    <string name="voice_say_first_hint">كما تقوله عادةً</string>
+    <string name="voice_say_heard">سمعت %1$s من %2$s</string>
+    <string name="voice_say_run">الآن قله %1$s مرات متتالية</string>
+    <string name="voice_say_run_hint">بسرعتك المعتادة، ثم اسكت</string>
+    <string name="voice_note_too_long">كان ذلك طويلاً، أو المكان فيه ضجيج. مرة واحدة فقط</string>
+    <string name="voice_note_all_different">كانت المرات الثلاث مختلفة. لنبدأ من جديد</string>
+    <string name="voice_note_one_different">إحدى المرات كانت مختلفة. مرة أخرى</string>
+    <string name="voice_note_wrong_count">ميّزت %1$s وليس %2$s. أعدها ثم اسكت</string>
+    <string name="voice_note_not_clear">لم أميّزها جيداً. أعدها بوضوح أكثر</string>
+    <string name="voice_note_too_noisy">المكان فيه ضجيج. جرّب مكاناً أهدأ</string>
+    <string name="voice_adjust_title">ضبط العدّ بالصوت</string>
+    <string name="voice_missed">يفوته بعض التسبيح</string>
+    <string name="voice_extra">يعدّ أكثر مما أقول</string>
+    <string name="voice_teach_again">تعليم هذا الذكر من جديد</string>
+
     <!-- Celebration -->
     <string name="celebrate_free_title">أتممت %1$s تسبيحة</string>
     <string name="celebrate_free_sub">تقبل الله منك، يمكنك متابعة العد أو بدء دورة جديدة</string>
@@ -153,6 +178,9 @@
     <string name="setting_keep_awake">إبقاء الشاشة مضاءة أثناء التسبيح</string>
     <string name="setting_volume_keys">التسبيح بأزرار الصوت</string>
     <string name="setting_volume_keys_note">رفع الصوت: تسبيحة · خفض الصوت: تراجع</string>
+    <string name="setting_voice">العدّ بالصوت:</string>
+    <string name="setting_voice_note">اضغط «بالصوت» في شاشة السبحة ليعدّ الهاتف تسبيحك وهو يسمعك. الميكروفون يعمل فقط والتطبيق مفتوح أمامك.</string>
+    <string name="forget_voice">نسيان صوتي</string>
     <string name="setting_backup">النسخ الاحتياطي:</string>
     <string name="reset_stats">مسح الإحصائيات</string>
 
@@ -190,7 +218,22 @@
     <string name="confirm_import">سيتم استبدال بياناتك الحالية بالنسخة الاحتياطية. متابعة؟</string>
     <string name="confirm_reset_stats">سيتم مسح جميع الإحصائيات (اليوم، المجموع، المواظبة). متابعة؟</string>
 
+    <string name="confirm_voice_permission">العدّ بالصوت يحتاج إذن الميكروفون. يمكنك السماح به من إعدادات الهاتف.</string>
+    <string name="open_phone_settings">فتح الإعدادات</string>
+    <string name="confirm_forget_voice">سينسى التطبيق كل ما تعلّمه من صوتك، وتبقى أعدادك كما هي. متابعة؟</string>
+
     <!-- Toasts -->
+    <string name="toast_voice_needs_mic">العدّ بالصوت يحتاج إذن الميكروفون</string>
+    <string name="toast_voice_learnt">تعلّمته، وأنا أسمعك الآن</string>
+    <string name="toast_voice_learnt_unsure">تعلّمته، لكن ابدأ ببطء قليلاً</string>
+    <string name="toast_voice_idle">توقّف الاستماع، فلم أسمع تسبيحاً منذ عشر دقائق</string>
+    <string name="toast_voice_mic_busy">توقّف الاستماع، فالميكروفون مشغول بتطبيق آخر</string>
+    <string name="toast_voice_mic_error">تعذّر تشغيل الميكروفون</string>
+    <string name="toast_voice_next_unknown">لم أتعلّم هذا الذكر بعد. اضغط «بالصوت» لتعليمه</string>
+    <string name="toast_voice_looser">سأقبل النطق الأبعد قليلاً</string>
+    <string name="toast_voice_stricter">سأقبل النطق الأقرب فقط</string>
+    <string name="toast_voice_adjust_limit">هذا أقصى ضبط. تعليمه من جديد أنفع</string>
+    <string name="toast_voice_forgotten">نسيت صوتك</string>
     <string name="toast_group_deleted">تم حذف المجموعة</string>
     <string name="toast_group_name_required">يرجى إدخال اسم المجموعة</string>
     <string name="toast_group_items_required">يرجى اختيار ذكر واحد على الأقل</string>

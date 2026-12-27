@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -454,6 +455,17 @@ fun SettingsSheet(vm: SubhaViewModel, onExport: () -> Unit, onImport: () -> Unit
             SwitchRow(stringResource(R.string.setting_reading_mode), s.readingMode, stringResource(R.string.setting_reading_mode_note)) { vm.setReadingMode(it) }
             SwitchRow(stringResource(R.string.setting_keep_awake), s.keepAwake) { vm.setKeepAwake(it) }
             SwitchRow(stringResource(R.string.setting_volume_keys), s.volumeKeys, stringResource(R.string.setting_volume_keys_note)) { vm.setVolumeKeys(it) }
+
+            SettingsDivider()
+            FieldLabel(stringResource(R.string.setting_voice))
+            Text(
+                stringResource(R.string.setting_voice_note) + " " + stringResource(R.string.voice_privacy),
+                color = p.textMuted, fontFamily = Tajawal, fontSize = 13.sp, lineHeight = 20.sp
+            )
+            if (vm.voice.knowsAny) {
+                Spacer(Modifier.height(8.dp))
+                SmallButton(stringResource(R.string.forget_voice), icon = Icons.Filled.MicOff, kind = SmallKind.Danger) { vm.requestForgetVoice() }
+            }
 
             SettingsDivider()
             FieldLabel(stringResource(R.string.setting_backup))

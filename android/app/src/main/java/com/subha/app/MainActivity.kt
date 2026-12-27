@@ -50,6 +50,12 @@ class MainActivity : ComponentActivity() {
         vm.onResume()
     }
 
+    override fun onStop() {
+        super.onStop()
+        // The microphone is only ever open while the app is on screen.
+        if (!isChangingConfigurations) vm.onLeave()
+    }
+
     /** Optional: volume up counts, volume down undoes (counter tab / focus mode only). */
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         if (vm.settings.volumeKeys && (vm.tab == Tab.Counter || vm.focusMode)) {

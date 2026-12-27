@@ -3,6 +3,10 @@
 
     <uses-permission android:name="android.permission.VIBRATE" />
 
+    <!-- Counting by voice: asked for only when the user turns it on. The sound never leaves the phone. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+
     <application
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"

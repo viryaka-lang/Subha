@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The real shortcuts name the real app's package, so the trial build has none. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android" />

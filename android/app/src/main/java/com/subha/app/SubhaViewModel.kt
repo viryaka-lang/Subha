@@ -1,8 +1,10 @@
 package com.subha.app
 
 import android.app.Application
+import android.content.Intent
 import android.net.Uri
 import android.os.SystemClock
+import android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS
 import androidx.annotation.StringRes
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -39,6 +41,8 @@ import com.subha.app.domain.Backup
 import com.subha.app.domain.Stats
 import com.subha.app.domain.StatsLogic
 import com.subha.app.feedback.Feedback
+import com.subha.app.voice.VoiceCounter
+import com.subha.app.voice.VoiceStop
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -51,6 +55,8 @@ data class Celebration(
     val sub: String,
     val primaryLabel: String,
     val action: () -> Unit,
+    /** The next repeat heard by voice carries on by itself, so nobody has to reach for the phone. */
+    val voiceGoesOn: Boolean = false,
     val openedAt: Long = SystemClock.uptimeMillis()
 )
 
@@ -73,6 +79,7 @@ const val MODAL_CLICK_GUARD_MS = 450L
 class SubhaViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = SubhaRepository(app)
     val feedback = Feedback(app)
+    val voice = VoiceCounter(app, ::onVoiceCount, ::onVoiceLearnt, ::onVoiceStopped)
 
     // ---------- Persistent state ----------
     var settings by mutableStateOf(Settings()); private set
@@ -90,6 +97,7 @@ class SubhaViewModel(app: Application) : AndroidViewModel(app) {
     var toast by mutableStateOf<ToastMsg?>(null); private set
     var isAdvancing by mutableStateOf(false); private set
     var focusMode by mutableStateOf(false); private set
+    var voiceIntro by mutableStateOf(false); private set
 
     /** Bumped when the ring should pulse (target reached). */
     var completionPulse by mutableIntStateOf(0); private set
@@ -259,8 +267,11 @@ class SubhaViewModel(app: Application) : AndroidViewModel(app) {
         isAdvancing = false
     }
 
-    /** Returns true if the tap counted (for the ripple). */
-    fun increment(): Boolean {
+    /**
+     * Returns true if the tap counted (for the ripple). Counts by voice make no click and no vibration,
+     * because the microphone would hear them.
+     */
+    fun increment(byVoice: Boolean = false): Boolean {
         // Ignore taps while a dialog is up or while auto-advancing, so fast tapping can't overshoot.
         if (celebration != null || confirm != null || isAdvancing) return false
         if (isReadingItem && active.count >= currentTarget) return false
@@ -268,8 +279,10 @@ class SubhaViewModel(app: Application) : AndroidViewModel(app) {
         active = active.copy(count = active.count + 1)
         stats = StatsLogic.record(stats, 1, dateKey())
         repo.save(active = active, stats = stats)
-        haptic()
-        clickSound()
+        if (!byVoice) {
+            haptic()
+            clickSound()
+        }
 
         val target = currentTarget
         if (target > 0 && active.count == target) handleTargetReached()
@@ -328,14 +341,17 @@ class SubhaViewModel(app: Application) : AndroidViewModel(app) {
     private fun handleTargetReached() {
         val group = activeGroup
         haptic(longArrayOf(100, 80, 200))
-        completionSound()
         completionPulse++
+
+        val isLast = !group.isFreeMode && safeIndex >= group.items.size - 1
+        // The vibration is enough while listening goes on: a chime would drown out the next repeat.
+        if (!voice.isOn || isLast || !settings.vibrationEnabled) completionSound()
+        if (isLast) voice.stop()
 
         if (group.isFreeMode) {
             showCelebration(CelebrationKind.Free, group)
             return
         }
-        val isLast = safeIndex >= group.items.size - 1
         if (isLast) {
             groupDone = groupDone + (group.id to dateKey())
             progress = progress - group.id
@@ -365,7 +381,8 @@ class SubhaViewModel(app: Application) : AndroidViewModel(app) {
                 title = str(R.string.celebrate_free_title, f.plain(settings.freeModeTarget)),
                 sub = str(R.string.celebrate_free_sub),
                 primaryLabel = str(R.string.celebrate_new_round),
-                action = { goToDhikr(0) }
+                action = { goToDhikr(0) },
+                voiceGoesOn = true
             )
             CelebrationKind.GroupDone -> Celebration(
                 title = if (group.items.size > 1) str(R.string.celebrate_group_title, group.title)
@@ -420,6 +437,99 @@ class SubhaViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // =====================================================================
+    // COUNTING BY VOICE
+    // =====================================================================
+    /** Long passages have their own "done" button, so there is nothing to count by voice. */
+    val canUseVoice: Boolean get() = !isReadingItem
+
+    /** The voice button: stops listening, starts it, or explains the learning step first. */
+    fun toggleVoice(askPermission: () -> Unit) {
+        when {
+            voice.isOn -> voice.stop()
+            !canUseVoice -> Unit
+            !voice.knows(activeItem.id) -> voiceIntro = true
+            !voice.hasPermission -> askPermission()
+            else -> voice.listen(activeItem.id)
+        }
+    }
+
+    /** Starts listening, or learning if this dhikr is new. The permission is there. */
+    fun startVoice() {
+        voiceIntro = false
+        if (canUseVoice && !voice.listen(activeItem.id)) voice.teach(activeItem.id)
+    }
+
+    fun teachVoiceAgain() {
+        if (canUseVoice) voice.teach(activeItem.id)
+    }
+
+    fun closeVoiceIntro() {
+        voiceIntro = false
+    }
+
+    /** [canAskAgain]: false once Android no longer shows its own question. */
+    fun onVoicePermissionDenied(canAskAgain: Boolean) {
+        voiceIntro = false
+        if (canAskAgain) {
+            toast(R.string.toast_voice_needs_mic, durationMs = 3200)
+            return
+        }
+        confirm = ConfirmRequest(str(R.string.confirm_voice_permission), str(R.string.open_phone_settings)) {
+            val app = getApplication<Application>()
+            val intent = Intent(ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", app.packageName, null))
+            runCatching { app.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        }
+    }
+
+    private fun onVoiceCount(itemId: String) {
+        // Heard for a dhikr the user has just left.
+        if (itemId != activeItem.id) return
+        celebration?.takeIf { it.voiceGoesOn }?.let {
+            celebration = null
+            it.action()
+        }
+        increment(byVoice = true)
+    }
+
+    private fun onVoiceLearnt(sure: Boolean) =
+        toast(if (sure) R.string.toast_voice_learnt else R.string.toast_voice_learnt_unsure, durationMs = 4000)
+
+    private fun onVoiceStopped(why: VoiceStop) = toast(
+        when (why) {
+            VoiceStop.Idle -> R.string.toast_voice_idle
+            VoiceStop.MicBusy -> R.string.toast_voice_mic_busy
+            VoiceStop.MicError -> R.string.toast_voice_mic_error
+        },
+        durationMs = 4000
+    )
+
+    /** The dhikr on screen changed: go on listening for the new one if its sound is known. */
+    fun onItemShown() {
+        if (!voice.isOn) return
+        if (canUseVoice && voice.listen(activeItem.id)) return
+        voice.stop()
+        if (canUseVoice) toast(R.string.toast_voice_next_unknown, durationMs = 4000)
+    }
+
+    fun adjustVoice(looser: Boolean) {
+        val more = voice.adjust(if (looser) VoiceCounter.ADJUST_STEP else -VoiceCounter.ADJUST_STEP)
+        toast(
+            when {
+                !more -> R.string.toast_voice_adjust_limit
+                looser -> R.string.toast_voice_looser
+                else -> R.string.toast_voice_stricter
+            }
+        )
+    }
+
+    fun requestForgetVoice() {
+        confirm = ConfirmRequest(str(R.string.confirm_forget_voice), str(R.string.clear), danger = true) {
+            voice.forgetAll()
+            toast(R.string.toast_voice_forgotten)
+        }
+    }
+
+    // =====================================================================
     // TABS & LIFECYCLE
     // =====================================================================
     fun switchTab(t: Tab) {
@@ -428,6 +538,10 @@ class SubhaViewModel(app: Application) : AndroidViewModel(app) {
 
     fun onResume() {
         dayTick++
+    }
+
+    fun onLeave() {
+        voice.stop()
     }
 
     // =====================================================================
@@ -607,6 +721,7 @@ class SubhaViewModel(app: Application) : AndroidViewModel(app) {
     fun toastExportResult(ok: Boolean) = toast(if (ok) R.string.toast_exported else R.string.toast_export_failed)
 
     override fun onCleared() {
+        voice.stop()
         feedback.release()
     }
 }

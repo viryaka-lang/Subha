@@ -1,6 +1,8 @@
 package com.subha.app.ui
 
+import android.Manifest
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -67,6 +69,7 @@ import com.subha.app.R
 import com.subha.app.SubhaViewModel
 import com.subha.app.Tab
 import com.subha.app.data.DhikrGroup
+import com.subha.app.voice.VoiceMode
 
 private data class EditorRequest(val group: DhikrGroup?, val asNew: Boolean)
 
@@ -86,12 +89,23 @@ private fun AppContent(vm: SubhaViewModel) {
     var showAddDhikr by remember { mutableStateOf(false) }
     var editor by remember { mutableStateOf<EditorRequest?>(null) }
 
-    // Keep the screen on while counting, if enabled.
+    var showVoiceAdjust by remember { mutableStateOf(false) }
+
+    // Keep the screen on in focus mode, while listening, and while counting if enabled.
     val view = LocalView.current
-    DisposableEffect(vm.settings.keepAwake) {
-        view.keepScreenOn = vm.settings.keepAwake
+    val keepScreenOn = vm.settings.keepAwake || vm.focusMode || vm.voice.isOn
+    DisposableEffect(keepScreenOn) {
+        view.keepScreenOn = keepScreenOn
         onDispose { view.keepScreenOn = false }
     }
+
+    val activity = LocalActivity.current
+    val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) vm.startVoice()
+        else vm.onVoicePermissionDenied(activity?.shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO) ?: true)
+    }
+    val askForMic = { micLauncher.launch(Manifest.permission.RECORD_AUDIO) }
+    LaunchedEffect(vm.activeItem.id, vm.isReadingItem) { vm.onItemShown() }
 
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) {
@@ -123,7 +137,11 @@ private fun AppContent(vm: SubhaViewModel) {
             Box(Modifier.weight(1f)) {
                 Crossfade(vm.tab, label = "tab") { tab ->
                     when (tab) {
-                        Tab.Counter -> CounterScreen(vm)
+                        Tab.Counter -> CounterScreen(
+                            vm,
+                            onVoice = { vm.toggleVoice(askForMic) },
+                            onVoiceAdjust = { showVoiceAdjust = true }
+                        )
                         Tab.Groups -> GroupsScreen(vm) { g, asNew -> editor = EditorRequest(g, asNew) }
                         Tab.Library -> LibraryScreen(vm) { showAddDhikr = true }
                         Tab.Stats -> StatsScreen(vm)
@@ -169,6 +187,13 @@ private fun AppContent(vm: SubhaViewModel) {
             onClose = { showSettings = false }
         )
     }
+    if (vm.voiceIntro) VoiceIntroDialog(
+        vm,
+        onStart = { if (vm.voice.hasPermission) vm.startVoice() else askForMic() },
+        onClose = { vm.closeVoiceIntro() }
+    )
+    if (vm.voice.mode == VoiceMode.Teaching) VoiceTeachDialog(vm)
+    if (showVoiceAdjust && vm.voice.mode == VoiceMode.Listening) VoiceAdjustSheet(vm) { showVoiceAdjust = false }
     if (showAddDhikr) AddDhikrDialog(vm) { showAddDhikr = false }
     editor?.let { req -> GroupEditorDialog(vm, req.group, req.asNew) { editor = null } }
     vm.confirm?.let { ConfirmDialog(it) { vm.dismissConfirm() } }

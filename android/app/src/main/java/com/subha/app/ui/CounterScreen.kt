@@ -37,7 +37,9 @@ import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.CenterFocusStrong
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -87,7 +89,7 @@ import com.subha.app.data.textScaleFactor
 import kotlinx.coroutines.launch
 
 @Composable
-fun CounterScreen(vm: SubhaViewModel) {
+fun CounterScreen(vm: SubhaViewModel, onVoice: () -> Unit, onVoiceAdjust: () -> Unit) {
     val group = vm.activeGroup
     val idx = vm.safeIndex
     val total = group.items.size
@@ -123,7 +125,8 @@ fun CounterScreen(vm: SubhaViewModel) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     CounterRing(vm, ringSize, vm.currentTarget)
                     Spacer(Modifier.height(6.dp))
-                    Row(Modifier.alpha(0.8f), verticalAlignment = Alignment.CenterVertically) {
+                    if (vm.voice.isOn) VoiceHint(vm, onAdjust = onVoiceAdjust)
+                    else Row(Modifier.alpha(0.8f), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Filled.TouchApp, null, tint = LocalPalette.current.textMuted, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
                         Text(
@@ -139,6 +142,11 @@ fun CounterScreen(vm: SubhaViewModel) {
         GlassCard(Modifier.fillMaxWidth(), shape = RadiusXl, padding = PaddingValues(vertical = 8.dp, horizontal = 4.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 ToolButton(Icons.AutoMirrored.Filled.Undo, stringResource(R.string.undo), enabled = vm.active.count > 0) { vm.undo() }
+                ToolButton(
+                    if (vm.voice.isOn) Icons.Filled.Stop else Icons.Filled.Mic, stringResource(R.string.voice),
+                    enabled = vm.voice.isOn || vm.canUseVoice, highlight = vm.voice.isOn,
+                    action = if (vm.voice.isOn) stringResource(R.string.voice_stop) else null, onClick = onVoice
+                )
                 ToolButton(Icons.Filled.CenterFocusStrong, stringResource(R.string.focus_mode), highlight = true) { vm.setFocus(true) }
                 ToolButton(Icons.Filled.RestartAlt, stringResource(R.string.reset), enabled = vm.active.count > 0) { vm.requestResetCounter() }
             }
@@ -377,6 +385,16 @@ private fun CounterRing(vm: SubhaViewModel, size: Dp, target: Int) {
     val ripple = remember { Animatable(1f) }
     var rippleOrigin by remember { mutableStateOf(Offset.Zero) }
 
+    // A count by voice ripples from the middle of the ring.
+    val firstHit = remember { vm.voice.hits }
+    LaunchedEffect(vm.voice.hits) {
+        if (vm.voice.hits != firstHit) {
+            rippleOrigin = with(density) { Offset(size.toPx() / 2f, size.toPx() / 2f) }
+            ripple.snapTo(0f)
+            ripple.animateTo(1f, tween(450, easing = LinearEasing))
+        }
+    }
+
     val glow = remember { Animatable(0f) }
     LaunchedEffect(vm.completionPulse) {
         if (vm.completionPulse > 0) {
@@ -478,13 +496,20 @@ private fun CounterRing(vm: SubhaViewModel, size: Dp, target: Int) {
 }
 
 @Composable
-private fun ToolButton(icon: ImageVector, label: String, enabled: Boolean = true, highlight: Boolean = false, onClick: () -> Unit) {
+private fun ToolButton(
+    icon: ImageVector,
+    label: String,
+    enabled: Boolean = true,
+    highlight: Boolean = false,
+    action: String? = null,
+    onClick: () -> Unit
+) {
     val p = LocalPalette.current
     Column(
         Modifier
             .alpha(if (enabled) 1f else 0.4f)
             .clip(RadiusMd)
-            .clickable(enabled = enabled, role = Role.Button, onClickLabel = label, onClick = onClick)
+            .clickable(enabled = enabled, role = Role.Button, onClickLabel = action ?: label, onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
